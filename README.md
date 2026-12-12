@@ -12,16 +12,16 @@ like *"a lighthouse at dusk"* and it finds the lighthouse for you.
 [![crates.io](https://img.shields.io/crates/v/bise?style=flat-square)](https://crates.io/crates/bise)
 [![license](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square)](LICENSE)
 
-## <img src="assets/icons/features.svg" alt=""> Features
+## <img src="assets/icons/features.svg" alt="" style="vertical-align: middle"> Features
 
-- <img src="assets/icons/search.svg" alt=""> **Semantic search** — search by text, by image ("find more like this"), or by both at once
-- <img src="assets/icons/negative.svg" alt=""> **Negative search** — tell Bise what to leave out with `--not`
-- <img src="assets/icons/window.svg" alt=""> **CLI + desktop + web** — use your terminal, the Tauri desktop window, or the browser UI; all three run from the same binary
-- <img src="assets/icons/cluster.svg" alt=""> **Clustering** — let Bise group your images for you, so you can browse instead of scrolling
-- <img src="assets/icons/package.svg" alt=""> **Single binary** — no Python environment, no container runtime, no cloud services to set up
-- <img src="assets/icons/lock.svg" alt=""> **Private by design** — your images never leave your machine; the web UI listens on localhost only
+- <img src="assets/icons/search.svg" alt="" width="18" style="vertical-align: middle"> **Semantic search** — search by text, by image ("find more like this"), or by both at once
+- <img src="assets/icons/negative.svg" alt="" width="18" style="vertical-align: middle"> **Negative search** — tell Bise what to leave out with `--not`
+- <img src="assets/icons/window.svg" alt="" width="18" style="vertical-align: middle"> **CLI + desktop + web** — use your terminal, the Tauri desktop window, or the browser UI; all three run from the same binary
+- <img src="assets/icons/cluster.svg" alt="" width="18" style="vertical-align: middle"> **Clustering** — let Bise group your images for you, so you can browse instead of scrolling
+- <img src="assets/icons/package.svg" alt="" width="18" style="vertical-align: middle"> **Single binary** — no Python environment, no container runtime, no cloud services to set up
+- <img src="assets/icons/lock.svg" alt="" width="18" style="vertical-align: middle"> **Private by design** — your images never leave your machine; the web UI listens on localhost only
 
-## <img src="assets/icons/quickstart.svg" alt=""> Quickstart
+## <img src="assets/icons/quickstart.svg" alt="" style="vertical-align: middle"> Quickstart
 
 Install Bise from [crates.io](https://crates.io/crates/bise):
 
@@ -48,7 +48,7 @@ bise serve --open
 
 Running `bise` with no arguments opens the desktop window instead.
 
-## <img src="assets/icons/commands.svg" alt=""> Commands
+## <img src="assets/icons/commands.svg" alt="" style="vertical-align: middle"> Commands
 
 | Command    | What it does                                                        |
 |------------|---------------------------------------------------------------------|
@@ -75,7 +75,7 @@ bise search "birthday" --limit 25
 `--weight` blends your text and image queries (0 = image only, 1 = text only).
 `--no-color` turns off color output, for when you pipe the results elsewhere.
 
-## <img src="assets/icons/how.svg" alt=""> How it works
+## <img src="assets/icons/how.svg" alt="" style="vertical-align: middle"> How it works
 
 Under the hood, this is what Bise does with your files:
 
@@ -96,7 +96,7 @@ Under the hood, this is what Bise does with your files:
 Images are detected by their file headers (JPEG, PNG, GIF, TIFF, BMP, WebP).
 A `.biseignore` file lets you keep certain folders out of your index.
 
-## <img src="assets/icons/status.svg" alt=""> Status
+## <img src="assets/icons/status.svg" alt="" style="vertical-align: middle"> Status
 
 **Image search is complete. Video indexing is not yet implemented.**
 
@@ -108,7 +108,7 @@ Your first index takes the longest, because it embeds every file once. After
 that, only new and changed files are processed, and duplicate images never cost
 you twice.
 
-## <img src="assets/icons/build.svg" alt=""> Building from source
+## <img src="assets/icons/build.svg" alt="" style="vertical-align: middle"> Building from source
 
 Builds use the [`just`](https://just.systems) file. You'll need Rust,
 [Bun](https://bun.sh), and `just`:
@@ -121,7 +121,7 @@ just check    # fmt + clippy + tests
 
 The binary is written to `target/release/bise` (or `bise.exe` on Windows).
 
-## <img src="assets/icons/license.svg" alt=""> License
+## <img src="assets/icons/license.svg" alt="" style="vertical-align: middle"> License
 
 AGPL-3.0 — see [LICENSE](LICENSE). The Clipstral weights are Apache-2.0,
 credited to Mistral AI.
