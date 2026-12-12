@@ -1,0 +1,67 @@
+[package]
+name = "bise"
+version = "0.1.0"
+edition = "2024"
+description = "Local, offline semantic search for images and video. Pure-Rust single binary on the Burn Flex backend."
+license = "AGPL-3.0-only"
+repository = "https://github.com/Hyphonical/Bise"
+keywords = ["semantic-search", "image-search", "video-search", "burn", "cli"]
+categories = ["command-line-utilities"]
+include = ["/src/**", "/examples/**", "/gen/schemas/**", "/build.rs", "/ui/dist/**", "/ui/public/branding/icon.ico", "/ui/tauri.conf.json", "/ui/capabilities/**", "/LICENSE", "/README.md"]
+
+[dependencies]
+anyhow = "1"
+axum = "0.8"
+blake3 = { version = "1.8.9", features = ["pure"] }
+burn = { version = "=0.23.0-pre.3", default-features = false, features = ["flex", "wgpu", "store", "safetensors", "simd", "rayon"] }
+burn-store = "=0.23.0-pre.3"
+dirs = "7"
+futures-util = "0.3"
+ignore = "0.4.35"
+image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "png", "tiff", "webp"] }
+redb = "5.0.1"
+rust-embed = "8"
+open = "5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11.3"
+tauri = "2"
+tokenizers = { version = "0.22", default-features = false, features = ["fancy-regex"] }
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
+
+[build-dependencies]
+tauri-build = "2"
+
+[lints.cargo]
+unused_dependencies = "allow"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+dbg_macro = "warn"
+todo = "warn"
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+must_use_candidate = "allow"
+cast_possible_truncation = "allow"
+cast_precision_loss = "allow"
+cast_sign_loss = "allow"
+struct_field_names = "allow"
+
+[lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "warn"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
+panic = "abort"

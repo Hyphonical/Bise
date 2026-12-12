@@ -1,0 +1,21 @@
+/target/
+/ui/dist/
+/ui/node_modules/
+/dist/
+*.bpk
+*.safetensors
+/CLI Design.ps1
+/STYLE.md
+/demo/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

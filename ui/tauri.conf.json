@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Bise",
+  "identifier": "dev.bise.app",
+  "build": {
+    "frontendDist": "dist",
+    "devUrl": "http://localhost:5173"
+  },
+  "bundle": {
+    "icon": ["public/branding/icon.png", "public/branding/icon.ico"]
+  },
+  "app": {
+    "withGlobalTauri": false
+  }
+}
