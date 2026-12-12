@@ -7,7 +7,7 @@ license = "AGPL-3.0-only"
 repository = "https://github.com/Hyphonical/Bise"
 keywords = ["semantic-search", "image-search", "video-search", "burn", "cli"]
 categories = ["command-line-utilities"]
-include = ["/src/**", "/examples/**", "/gen/schemas/**", "/build.rs", "/ui/dist/**", "/ui/public/branding/icon.ico", "/ui/tauri.conf.json", "/ui/capabilities/**", "/LICENSE", "/README.md"]
+include = ["/src/**", "/examples/**", "/gen/schemas/**", "/build.rs", "/ui/dist/**", "/ui/public/branding/icon.ico", "/ui/public/branding/icon.svg", "/ui/tauri.conf.json", "/ui/capabilities/**", "/assets/**", "/LICENSE", "/README.md"]
 
 [dependencies]
 anyhow = "1"
