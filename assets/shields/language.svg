@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="161" height="28" viewBox="0 0 161 28" font-family="monospace">
-  <rect x="1" y="1" width="76" height="26" fill="#1c1c1c" stroke="#44474a" stroke-width="1.5"/>
-  <rect x="77" y="1" width="83" height="26" fill="#c06d44" stroke="#44474a" stroke-width="1.5"/>
-  <text x="39" y="18" font-size="12" fill="#ffffd4" text-anchor="middle">language</text>
-  <text x="118" y="18" font-size="12" font-weight="bold" fill="#1c1c1c" text-anchor="middle">Rust 2024</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="161" height="28" font-family="monospace" viewBox="0 0 161 28"><rect width="76" height="26" x="1" y="1" fill="#1c1c1c" stroke="#44474a" stroke-width="1.5"/><rect width="83" height="26" x="77" y="1" fill="#c06d44" stroke="#44474a" stroke-width="1.5"/><text x="39" y="18" fill="#ffffd4" font-size="12" text-anchor="middle">language</text><text x="118" y="18" fill="#1c1c1c" font-size="12" font-weight="bold" text-anchor="middle">Rust 2024</text></svg>
