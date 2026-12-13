@@ -2,26 +2,42 @@
   <img src="assets/header.svg" alt="Bise">
 </p>
 
-You point Bise at your photo library and describe what you're looking for. Bise
-searches by meaning, not by filename or tags: every image becomes a vector, and
-the closest matches to your words come back first.
+Point Bise at a folder of photos and videos and describe what you're looking
+for. Ask for *"a lighthouse at dusk"* and Bise finds images and clips that show
+it, even if the files have no useful names or tags.
 
-Bise is local, offline semantic image search in pure Rust. Ask it for something
-like *"a lighthouse at dusk"* and it finds the lighthouse for you.
+Indexing and search run on your machine, offline after the model download.
 
-[![crates.io](https://img.shields.io/crates/v/bise?style=flat-square)](https://crates.io/crates/bise)
-[![license](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square)](LICENSE)
+<p align="center">
+<a href="https://crates.io/crates/bise"><img src="assets/shields/version.svg" alt="version 0.3.0"></a>
+<a href="LICENSE"><img src="assets/shields/license.svg" alt="license AGPL-3.0-only"></a>
+<img src="assets/shields/language.svg" alt="language Rust 2024">
+<img src="assets/shields/platform.svg" alt="platform Windows, macOS, Linux">
+</p>
 
-## <img src="assets/icons/features.svg" alt="" style="vertical-align: middle"> Features
+<p align="center">
+<strong>Contents</strong><br>
+01 <a href="#features">Features</a> · 02 <a href="#quickstart">Quickstart</a> · 03 <a href="#commands">Commands</a> · 04 <a href="#how-it-works">How it works</a> · 05 <a href="#video-indexing">Video indexing</a> · 06 <a href="#updating-an-index">Updating an index</a> · 07 <a href="#building-from-source">Building from source</a> · 08 <a href="#license">License</a>
+</p>
+
+<a name="features"></a>
+
+<p align="center">
+  <img src="assets/chapters/01-features.svg" alt="Features">
+</p>
 
 - <img src="assets/icons/search.svg" alt="" width="18" style="vertical-align: middle"> **Semantic search** — search by text, by image ("find more like this"), or by both at once
 - <img src="assets/icons/negative.svg" alt="" width="18" style="vertical-align: middle"> **Negative search** — tell Bise what to leave out with `--not`
 - <img src="assets/icons/window.svg" alt="" width="18" style="vertical-align: middle"> **CLI + desktop + web** — use your terminal, the Tauri desktop window, or the browser UI; all three run from the same binary
 - <img src="assets/icons/cluster.svg" alt="" width="18" style="vertical-align: middle"> **Clustering** — let Bise group your images for you, so you can browse instead of scrolling
 - <img src="assets/icons/package.svg" alt="" width="18" style="vertical-align: middle"> **Single binary** — no Python environment, no container runtime, no cloud services to set up
-- <img src="assets/icons/lock.svg" alt="" width="18" style="vertical-align: middle"> **Private by design** — your images never leave your machine; the web UI listens on localhost only
+- <img src="assets/icons/lock.svg" alt="" width="18" style="vertical-align: middle"> **Private by design** — your photos and videos stay on your machine; the web UI listens on localhost only
 
-## <img src="assets/icons/quickstart.svg" alt="" style="vertical-align: middle"> Quickstart
+<a name="quickstart"></a>
+
+<p align="center">
+  <img src="assets/chapters/02-quickstart.svg" alt="Quickstart">
+</p>
 
 Install Bise from [crates.io](https://crates.io/crates/bise):
 
@@ -29,26 +45,31 @@ Install Bise from [crates.io](https://crates.io/crates/bise):
 cargo install bise
 ```
 
-Then download the model (about 2.5 GB, required once) and index your photos:
+Download the model once (about 2.5 GB), then index and search a folder.
+Replace `./library` with your own folder:
 
 ```sh
-bise download        # model weights, verified by checksum
-bise index ~/photos  # embed every file and build your index
-bise search "a lighthouse at dusk"
+bise download
+bise index ./library
+bise search "a lighthouse at dusk" --path ./library
 ```
 
-Index a folder and its subfolders separately if you like. When you search,
-Bise finds all of them for you.
+Indexing scans subfolders too. If you index a subfolder separately, a search
+from its parent can still find results from that index.
 
 For the web UI, run:
 
 ```sh
-bise serve --open
+bise serve ./library --open
 ```
 
 Running `bise` with no arguments opens the desktop window instead.
 
-## <img src="assets/icons/commands.svg" alt="" style="vertical-align: middle"> Commands
+<a name="commands"></a>
+
+<p align="center">
+  <img src="assets/chapters/03-commands.svg" alt="Commands">
+</p>
 
 | Command    | What it does                                                        |
 |------------|---------------------------------------------------------------------|
@@ -65,7 +86,7 @@ Search options you can try:
 # Combined text and image query
 bise search "dog" --image ./photo.jpg --weight 0.3
 
-# Exclude a description from the results
+# Steer results away from crowded beaches
 bise search "beach" --not "crowded"
 
 # More results
@@ -75,40 +96,62 @@ bise search "birthday" --limit 25
 `--weight` blends your text and image queries (0 = image only, 1 = text only).
 `--no-color` turns off color output, for when you pipe the results elsewhere.
 
-## <img src="assets/icons/how.svg" alt="" style="vertical-align: middle"> How it works
+<a name="how-it-works"></a>
+
+<p align="center">
+  <img src="assets/chapters/04-how-it-works.svg" alt="How it works">
+</p>
 
 Under the hood, this is what Bise does with your files:
-
+  
 1. **Embed** — [Clipstral](https://huggingface.co/mistralai/Mistral-Multimodal-Embed-1B),
    Mistral's 1.24B-parameter dual encoder, runs natively on the
    [Burn](https://burn.dev) Flex backend (GPU via wgpu when available,
-   CPU otherwise). Your text and your images land in the same 1024-dimensional
+   CPU otherwise). Text, images, and videos land in the same 1024-dimensional
    space.
 2. **Quantize** — each embedding is stored as a 512-byte code using a 4-bit
-   TurboQuant-style codebook, so one million images fit in roughly half a gigabyte.
+   TurboQuant-style codebook. A million embeddings take about 512 MB before database overhead.
 3. **Store** — quantized codes go into a per-folder `.bise/index.redb`
    ([redb](https://github.com/cberner/redb)), content-addressed by file hash,
-   so identical images are embedded once regardless of how many copies or
-   folders contain them.
+   so identical files share an embedding within the same index.
 4. **Search** — your query is embedded the same way, and Bise returns the
-   nearest neighbors in quantized space. No server, no network, no telemetry.
+   closest matches first. Search works offline.
 
-Images are detected by their file headers (JPEG, PNG, GIF, TIFF, BMP, WebP).
-A `.biseignore` file lets you keep certain folders out of your index.
+Bise detects media by file headers, not extensions. It supports JPEG, PNG,
+GIF, TIFF, BMP, and WebP images. Use `.biseignore` to skip files or folders.
 
-## <img src="assets/icons/status.svg" alt="" style="vertical-align: middle"> Status
+<a name="video-indexing"></a>
 
-**Image search is complete. Video indexing is not yet implemented.**
+<p align="center">
+  <img src="assets/chapters/05-video-indexing.svg" alt="Video indexing">
+</p>
 
-The underlying model can embed video and the storage format already includes a
-slot for timed video segments, but frame extraction and video indexing are not
-implemented. If you index a video, Bise tells you video indexing is unavailable.
+Video indexing is optional. Put `ffmpeg` and `ffprobe` on `PATH` to index
+MP4, MOV, Matroska, WebM, and AVI alongside images. If either tool is missing,
+Bise warns once and keeps indexing images. Use `bise index --images` to skip
+the tool check and scan only images.
+Bise does not download either tool.
 
-Your first index takes the longest, because it embeds every file once. After
-that, only new and changed files are processed, and duplicate images never cost
-you twice.
+Bise samples up to 16 evenly spaced frames in memory. Each video gets one
+search result for the whole clip, not a timestamp. Short events can fall
+between frames. Bise doesn't index audio or write extracted frames to disk.
+Video is supported as a result, not as a search input or for clustering.
 
-## <img src="assets/icons/build.svg" alt="" style="vertical-align: middle"> Building from source
+<a name="updating-an-index"></a>
+
+<p align="center">
+  <img src="assets/chapters/06-updating-an-index.svg" alt="Updating an index">
+</p>
+
+Run `bise index` again to pick up new and changed files. Use `--force` to
+re-embed files or `--prune` to drop entries for files you've deleted.
+Neither option deletes your media.
+
+<a name="building-from-source"></a>
+
+<p align="center">
+  <img src="assets/chapters/07-building-from-source.svg" alt="Building from source">
+</p>
 
 Builds use the [`just`](https://just.systems) file. You'll need Rust,
 [Bun](https://bun.sh), and `just`:
@@ -121,7 +164,11 @@ just check    # fmt + clippy + tests
 
 The binary is written to `target/release/bise` (or `bise.exe` on Windows).
 
-## <img src="assets/icons/license.svg" alt="" style="vertical-align: middle"> License
+<a name="license"></a>
+
+<p align="center">
+  <img src="assets/chapters/08-license.svg" alt="License">
+</p>
 
 AGPL-3.0 — see [LICENSE](LICENSE). The Clipstral weights are Apache-2.0,
 credited to Mistral AI.
