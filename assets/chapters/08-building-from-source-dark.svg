@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="520" height="44" viewBox="0 0 520 44" font-family="monospace">
   <rect x="2" y="9" width="26" height="26" fill="#1c1c1c" stroke="#44474a" stroke-width="1.5"/>
-  <text x="15" y="27" font-size="13" font-weight="bold" fill="#ffffd4" text-anchor="middle">04</text>
-  <text x="42" y="27" font-size="16" font-weight="bold" letter-spacing="3" fill="#1c1c1c">HOW IT WORKS</text>
+  <text x="15" y="27" font-size="13" font-weight="bold" fill="#ffffd4" text-anchor="middle">08</text>
+  <text x="42" y="27" font-size="16" font-weight="bold" letter-spacing="3" fill="#ffffd4">BUILDING FROM SOURCE</text>
   <g>
     <rect x="42" y="32" width="52" height="4" fill="#c2a86c"/>
     <rect x="97" y="32" width="44" height="4" fill="#afb97a"/>
