@@ -148,6 +148,20 @@ textarea {
   color: inherit;
 }
 
+.input-field {
+  min-width: 0;
+  padding: 0.45rem 0.6rem;
+  color: var(--foreground);
+  background: transparent;
+  border: 1px solid var(--blue);
+  border-radius: 0;
+}
+
+.input-field:focus {
+  outline: none;
+  border-color: var(--green);
+}
+
 button {
   background: none;
   border: none;
@@ -177,30 +191,6 @@ button {
   font-family: var(--font-mono);
 }
 
-.btn {
-  font-family: var(--font-sans);
-  font-size: 12.5px;
-  padding: 6px 12px;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--border);
-  background: var(--surface-1);
-  color: var(--fg);
-}
-
-.btn:hover:not(:disabled) {
-  border-color: var(--border-hover);
-  background: var(--surface-2);
-}
-
-.btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #141414;
-}
-
-.btn-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
-}
 .frame {
   border: 1px solid var(--blue);
   outline: 3px solid var(--background);

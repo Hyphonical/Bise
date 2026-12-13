@@ -4,6 +4,10 @@
   import { store } from './lib/store.svelte';
   import Backdrop from './lib/Backdrop.svelte';
   import SearchBar from './lib/elements/SearchBar.svelte';
+  import AdvancedSearch from './lib/elements/AdvancedSearch.svelte';
+  import IndexWindow from './lib/elements/IndexWindow.svelte';
+  import ClusterWindow from './lib/elements/ClusterWindow.svelte';
+  import Button from './lib/elements/Button.svelte';
   import ResultCard from './lib/elements/ResultCard.svelte';
   import Window from './lib/elements/Window.svelte';
   import ScoreBar from './lib/elements/ScoreBar.svelte';
@@ -12,13 +16,23 @@
   import type { AttachedImage, SearchHit } from './lib/types';
   import { locationLabel } from './lib/types';
 
-  const LIMIT = 24;
+  const DEFAULT_LIMIT = 10;
 
   let query: string = $state('');
-  let attached: AttachedImage | null = $state(null);
+  let attached: AttachedImage[] = $state([]);
   let weight: number = $state(0.5);
+  let limit: number = $state(DEFAULT_LIMIT);
+  let negative: string = $state('');
+  let negativeWeight: number = $state(0.5);
+  let mediaType: string = $state('all');
+  let advancedOpen: boolean = $state(false);
   let loading: boolean = $state(false);
   let indexing: boolean = $state(false);
+  let indexOpen: boolean = $state(false);
+  let clusterOpen: boolean = $state(false);
+  let minClusterSize: number | undefined = $state(5);
+  let minSamples: number | undefined = $state(5);
+  let indexError: string | null = $state(null);
   let indexNotice: string | null = $state(null);
   let indexCounts: string | null = $state(null);
   let selected: SearchHit | null = $state(null);
@@ -27,10 +41,14 @@
   let theme: string = $state(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
 
   const idle = $derived(!searched && store.results.length === 0 && !store.searchError);
+  const advancedActive = $derived(
+    attached.length > 0 || negative.trim().length > 0 || limit !== DEFAULT_LIMIT ||
+    weight !== 0.5 || negativeWeight !== 0.5 || mediaType !== 'all'
+  );
   const statusTone = $derived(
     indexing
       ? 'yellow'
-      : store.statusError
+      : indexError || store.statusError
         ? 'red'
         : store.status?.ok
           ? 'green'
@@ -63,9 +81,9 @@
 
   async function runSearch(keepQuery: boolean = true) {
     const text = keepQuery ? query : '';
-    const image = attached?.file ?? null;
+    const images = attached;
 
-    if (!text.trim() && !image) {
+    if (!text.trim() && images.length === 0) {
       return;
     }
 
@@ -73,7 +91,7 @@
     store.searchError = null;
 
     try {
-      store.results = await api.search({ query: text, weight, limit: LIMIT, image });
+      store.results = await api.search({ query: text, weight, limit, images, not: negative, negativeWeight, mediaType });
       searched = true;
     } catch (error) {
       store.results = [];
@@ -81,6 +99,25 @@
     } finally {
       loading = false;
     }
+  }
+  function searchAdvanced(
+    nextQuery: string,
+    nextImage: AttachedImage[],
+    nextWeight: number,
+    nextLimit: number,
+    nextNegative: string,
+    nextNegativeWeight: number,
+    nextMediaType: string
+  ) {
+    query = nextQuery;
+    attached = nextImage;
+    weight = nextWeight;
+    limit = nextLimit;
+    negative = nextNegative;
+    negativeWeight = nextNegativeWeight;
+    mediaType = nextMediaType;
+    advancedOpen = false;
+    void runSearch();
   }
 
   async function runIndex() {
@@ -91,7 +128,8 @@
     indexing = true;
     indexNotice = null;
     indexCounts = null;
-    store.searchError = null;
+    indexError = null;
+    store.progress = null;
 
     try {
       const { counts, warning } = await api.startIndex();
@@ -99,7 +137,7 @@
       indexCounts = `${counts.images} images · ${counts.videos} videos`;
       await refreshStatus();
     } catch (error) {
-      store.searchError = messageOf(error);
+      indexError = messageOf(error);
     } finally {
       indexing = false;
     }
@@ -127,11 +165,11 @@
       const file = new File([blob], fileName(hit.path), { type: blob.type || undefined });
       const previewUrl = URL.createObjectURL(file);
 
-      if (attached?.previewUrl) {
-        URL.revokeObjectURL(attached.previewUrl);
+      for (const image of attached) {
+        URL.revokeObjectURL(image.previewUrl);
       }
 
-      attached = { file, name: fileName(hit.path), previewUrl };
+      attached = [{ file, name: fileName(hit.path), previewUrl, weight: 1 }];
       query = '';
       selected = null;
       await runSearch(false);
@@ -172,26 +210,32 @@
       </span>
     </div>
     <div class="center">
-      <SearchBar bind:query bind:attached bind:weight {loading} onSearch={() => void runSearch()} />
+      <SearchBar bind:query hasImage={attached.length > 0} {advancedActive} {loading} modalOpen={advancedOpen || indexOpen || clusterOpen || selected !== null} onSearch={() => void runSearch()} onAdvanced={() => (advancedOpen = true)} />
     </div>
     <div class="toolbar-right">
-      <button type="button" class="frame action" onclick={() => void runIndex()} disabled={indexing}>
+      <Button frame onclick={() => (indexOpen = true)}>
         {#if indexing}
-          …
+          INDEXING
         {:else}
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
             <path d="M1 6 H9 V9 H1 Z M5 1 V5 M3 3 L5 5 L7 3" stroke="currentColor" stroke-width="1.5" fill="none" />
           </svg>
           INDEX
         {/if}
-      </button>
-      <button type="button" class="frame theme-btn" onclick={toggleTheme} aria-label="Switch theme">
+      </Button>
+      <Button frame onclick={() => (clusterOpen = true)}>
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+          <path d="M1 1H4V4H1Z M6 1H9V4H6Z M1 6H4V9H1Z M6 6H9V9H6Z" fill="none" stroke="currentColor" />
+        </svg>
+        CLUSTER
+      </Button>
+      <Button frame onclick={toggleTheme} label="Switch theme">
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
           <path d="M1 1 H9 V9 H1 Z" stroke="currentColor" stroke-width="1.5" fill="none" />
           <path d="M1 1 H5 V9 H1 Z" fill="currentColor" />
         </svg>
         {theme === 'light' ? 'DARK' : 'LIGHT'}
-      </button>
+      </Button>
     </div>
   </div>
 
@@ -205,6 +249,8 @@
           {store.progress}
         {:else if indexing}
           indexing…
+        {:else if indexError}
+          index: {indexError}
         {:else if store.statusError}
           status: {store.statusError}
         {:else if indexCounts}
@@ -230,7 +276,7 @@
   {#if idle}
     <section class="idle">
       <h1>Local semantic search for images and video.</h1>
-      <p>Describe what you remember. Drop an image to find similar frames.</p>
+      <p>Describe what you remember. Add an image in advanced search to find similar frames.</p>
     </section>
   {:else if store.results.length > 0}
     <p class="count">{store.results.length} result{store.results.length === 1 ? '' : 's'}</p>
@@ -243,6 +289,32 @@
     <p class="empty"><span>No results. Try a shorter description.</span></p>
   {/if}
 </main>
+
+{#if advancedOpen}
+  <AdvancedSearch {query} {attached} {weight} {limit} {negative} {negativeWeight} {mediaType} {loading} onclose={() => (advancedOpen = false)} onsearch={searchAdvanced} />
+{/if}
+
+{#if indexOpen}
+  <IndexWindow
+    root={store.status?.root}
+    {indexing}
+    progress={store.progress}
+    counts={indexCounts}
+    warning={indexNotice}
+    error={indexError}
+    onstart={() => void runIndex()}
+    onclose={() => (indexOpen = false)}
+  />
+{/if}
+
+{#if clusterOpen}
+  <ClusterWindow
+    root={store.status?.root}
+    bind:minClusterSize
+    bind:minSamples
+    onclose={() => (clusterOpen = false)}
+  />
+{/if}
 
 {#if selected}
   {@const hit = selected}
@@ -263,12 +335,12 @@
         <p><span class="label">duration</span> {range}</p>
       {/if}
       <div class="actions">
-        <button type="button" class="frame action" onclick={() => openFile(hit.path)}>OPEN</button>
-        <button type="button" class="frame action" onclick={() => void copyPath(hit.path)}>
+        <Button frame onclick={() => openFile(hit.path)}>OPEN</Button>
+        <Button frame onclick={() => void copyPath(hit.path)}>
           {copied ? 'COPIED' : 'COPY PATH'}
-        </button>
+        </Button>
         {#if hit.location.kind === 'image'}
-          <button type="button" class="frame action" onclick={() => void searchSimilar(hit)}>SEARCH SIMILAR</button>
+          <Button frame onclick={() => void searchSimilar(hit)}>SEARCH SIMILAR</Button>
         {/if}
       </div>
     </div>
@@ -359,34 +431,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .theme-btn,
-  .action {
-    background: var(--light-black);
-    height: 22px;
-    padding: 0 0.5rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
-    line-height: 1;
-    box-sizing: border-box;
-    flex-shrink: 0;
-    font-size: 0.72rem;
-    color: var(--cyan);
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .theme-btn:hover:not(:disabled),
-  .theme-btn:focus-visible,
-  .action:hover:not(:disabled),
-  .action:focus-visible {
-    border-color: var(--light-cyan);
-    color: var(--foreground);
-  }
-  .action:disabled {
-    opacity: 0.5;
-    cursor: default;
   }
   .error,
   .notice {

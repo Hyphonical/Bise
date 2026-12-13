@@ -3,6 +3,7 @@
   import { locationLabel } from '../types';
   import { fileName, fileUrl } from '../media';
   import ScoreBar from './ScoreBar.svelte';
+  import Button from './Button.svelte';
 
   let { hit, onclick }: { hit: SearchHit; onclick: (hit: SearchHit) => void } = $props();
 
@@ -15,12 +16,7 @@
   const range = $derived(locationLabel(hit));
 </script>
 
-<button
-  type="button"
-  class="card frame"
-  onclick={() => onclick(hit)}
-  aria-label={`Details for ${name}`}
->
+<Button variant="card" frame onclick={() => onclick(hit)} label={`Details for ${name}`}>
   <span class="thumb">
     {#if video && !videoFailed}
       <video
@@ -46,27 +42,14 @@
   </span>
   <span class="meta">
     <span class="name">{name}</span>
+    <ScoreBar score={hit.score} width={72} />
     {#if range}
       <span class="range">{range}</span>
     {/if}
-    <ScoreBar score={hit.score} width={72} />
   </span>
-</button>
+</Button>
 
 <style>
-  .card {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    padding: 0.5rem;
-    background: var(--background);
-    text-align: left;
-    cursor: pointer;
-  }
-  .card:hover,
-  .card:focus-visible {
-    border-color: var(--light-cyan);
-  }
   .thumb {
     position: relative;
     display: block;

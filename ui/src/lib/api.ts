@@ -65,11 +65,23 @@ export interface BiseApi {
 const http: BiseApi = {
   status: () => request<StatusPayload>('/api/status'),
   search: async (input: SearchInput) => {
-    const image = input.image ? Array.from(new Uint8Array(await input.image.arrayBuffer())) : null;
+    const images = await Promise.all(input.images.map(async (image) => ({
+      image: Array.from(new Uint8Array(await image.file.arrayBuffer())),
+      weight: image.weight
+    })));
 
     const data = await request<{ results: SearchHit[] }>('/api/search', {
       method: 'POST',
-      body: JSON.stringify({ query: input.query, weight: input.weight, limit: input.limit, image })
+      body: JSON.stringify({
+        query: input.query,
+        weight: input.weight,
+        limit: input.limit,
+        image: images[0]?.image ?? null,
+        images,
+        not: input.not,
+        negative_weight: input.negativeWeight,
+        media_type: input.mediaType
+      })
     });
 
     return data.results ?? [];

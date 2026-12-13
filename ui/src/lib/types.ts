@@ -31,11 +31,15 @@ export interface SearchInput {
   query: string;
   weight: number;
   limit: number;
-  image: File | null;
+  images: AttachedImage[];
+  not: string;
+  negativeWeight: number;
+  mediaType: string;
 }
 
 export interface AttachedImage {
   file: File;
   previewUrl: string;
   name: string;
+  weight: number;
 }
