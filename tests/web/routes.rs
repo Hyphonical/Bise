@@ -25,6 +25,7 @@ async fn rejects_empty_search_and_invalid_parameters() {
         weight: 0.5,
         limit: 24,
         image: None,
+        not: None,
     };
     let response = post_search(State(state()), Json(request)).await;
     assert_eq!(
@@ -37,6 +38,7 @@ async fn rejects_empty_search_and_invalid_parameters() {
         weight: 2.0,
         limit: 24,
         image: None,
+        not: None,
     };
     let response = post_search(State(state()), Json(request)).await;
     assert_eq!(

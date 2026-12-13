@@ -40,6 +40,7 @@ pub(crate) struct SearchRequest {
     weight: f64,
     limit:  usize,
     image:  Option<Vec<u8>>,
+    not:    Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -93,7 +94,7 @@ pub(crate) async fn post_search(
         image: None,
         path: Some(state.root.clone()),
         weight: body.weight,
-        not: None,
+        not: body.not.filter(|text| !text.trim().is_empty()),
         limit: body.limit,
         color: ColorChoice::Never,
     };
