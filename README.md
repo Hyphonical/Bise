@@ -23,7 +23,10 @@ Indexing and search run on your machine, offline after the model download.
 <a name="features"></a>
 
 <p align="center">
-  <img src="assets/chapters/01-features.svg" alt="Features">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="assets/chapters/01-features-light.svg">
+    <img src="assets/chapters/01-features-dark.svg" alt="Features">
+  </picture>
 </p>
 
 - <img src="assets/icons/search.svg" alt="" width="18" style="vertical-align: middle"> **Semantic search** — search by text, by image ("find more like this"), or by both at once
@@ -36,7 +39,10 @@ Indexing and search run on your machine, offline after the model download.
 <a name="quickstart"></a>
 
 <p align="center">
-  <img src="assets/chapters/02-quickstart.svg" alt="Quickstart">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="assets/chapters/02-quickstart-light.svg">
+    <img src="assets/chapters/02-quickstart-dark.svg" alt="Quickstart">
+  </picture>
 </p>
 
 Install Bise from [crates.io](https://crates.io/crates/bise):
@@ -68,7 +74,10 @@ Running `bise` with no arguments opens the desktop window instead.
 <a name="commands"></a>
 
 <p align="center">
-  <img src="assets/chapters/03-commands.svg" alt="Commands">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="assets/chapters/03-commands-light.svg">
+    <img src="assets/chapters/03-commands-dark.svg" alt="Commands">
+  </picture>
 </p>
 
 | Command    | What it does                                                        |
@@ -99,7 +108,10 @@ bise search "birthday" --limit 25
 <a name="how-it-works"></a>
 
 <p align="center">
-  <img src="assets/chapters/04-how-it-works.svg" alt="How it works">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="assets/chapters/04-how-it-works-light.svg">
+    <img src="assets/chapters/04-how-it-works-dark.svg" alt="How it works">
+  </picture>
 </p>
 
 Under the hood, this is what Bise does with your files:
@@ -123,7 +135,10 @@ GIF, TIFF, BMP, and WebP images. Use `.biseignore` to skip files or folders.
 <a name="video-indexing"></a>
 
 <p align="center">
-  <img src="assets/chapters/05-video-indexing.svg" alt="Video indexing">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="assets/chapters/05-video-indexing-light.svg">
+    <img src="assets/chapters/05-video-indexing-dark.svg" alt="Video indexing">
+  </picture>
 </p>
 
 Video indexing is optional. Put `ffmpeg` and `ffprobe` on `PATH` to index
@@ -140,7 +155,10 @@ Video is supported as a result, not as a search input or for clustering.
 <a name="updating-an-index"></a>
 
 <p align="center">
-  <img src="assets/chapters/06-updating-an-index.svg" alt="Updating an index">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="assets/chapters/06-updating-an-index-light.svg">
+    <img src="assets/chapters/06-updating-an-index-dark.svg" alt="Updating an index">
+  </picture>
 </p>
 
 Run `bise index` again to pick up new and changed files. Use `--force` to
@@ -150,7 +168,10 @@ Neither option deletes your media.
 <a name="building-from-source"></a>
 
 <p align="center">
-  <img src="assets/chapters/07-building-from-source.svg" alt="Building from source">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="assets/chapters/07-building-from-source-light.svg">
+    <img src="assets/chapters/07-building-from-source-dark.svg" alt="Building from source">
+  </picture>
 </p>
 
 Builds use the [`just`](https://just.systems) file. You'll need Rust,
@@ -167,7 +188,10 @@ The binary is written to `target/release/bise` (or `bise.exe` on Windows).
 <a name="license"></a>
 
 <p align="center">
-  <img src="assets/chapters/08-license.svg" alt="License">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="assets/chapters/08-license-light.svg">
+    <img src="assets/chapters/08-license-dark.svg" alt="License">
+  </picture>
 </p>
 
 AGPL-3.0 — see [LICENSE](LICENSE). The Clipstral weights are Apache-2.0,
