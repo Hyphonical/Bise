@@ -59,6 +59,13 @@ struct_field_names = "allow"
 unsafe_code = "forbid"
 unreachable_pub = "warn"
 
+[profile.profiling]
+inherits = "release"
+codegen-units = 8
+lto = "thin"
+strip = false
+debug = true
+
 [profile.release]
 opt-level = 3
 lto = "fat"
