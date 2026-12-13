@@ -388,7 +388,7 @@ fn model_identity() -> Identity {
     Identity {
         model: "mistral-multimodal-embed-1b-burn-931c3a452521e3292ff48543574c86c1aee4d1f3"
             .to_owned(),
-        preprocessing: "rgb-bilinear-max896-pad-grid28-v2".to_owned(),
+        preprocessing: "rgb-bilinear-max672-pad-grid28-v3".to_owned(),
         dimensions: 1024,
     }
 }
