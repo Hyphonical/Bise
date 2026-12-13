@@ -181,7 +181,7 @@ impl Reporter for FileWarnings<'_> {
     fn report(&mut self, event: Report<'_>) {
         match event {
             Report::FileError(path, error) => {
-                let label = self.term.path_label(path, &path.display().to_string());
+                let label = self.term.relative_path_label(path);
                 self.term
                     .warn(&mut self.out, &format!("{label}: {error:#}"));
                 self.count += 1;
@@ -189,6 +189,13 @@ impl Reporter for FileWarnings<'_> {
             Report::DeviceSelected { name, is_gpu } => {
                 let device = if is_gpu { name } else { "CPU (fallback)" };
                 self.term.row(&mut self.out, "device", device, CYAN);
+            }
+            Report::Notice(message) => self.term.warn(&mut self.out, message),
+            Report::DirectorySummary(counts) => {
+                for (label, count) in [("images", counts.images), ("videos", counts.videos)] {
+                    self.term
+                        .row(&mut self.out, label, &grouped_count(count), FOREGROUND);
+                }
             }
             Report::IndexReady(..) | Report::FileFinished { .. } | Report::FilesFinished => {}
         }
@@ -199,8 +206,8 @@ impl IndexScreen<'_> {
     fn begin(&mut self, location: &IndexLocation, total: usize) {
         let count = grouped_count(total);
         let term = self.warnings.term;
-        let root = term.path_label(&location.root, &location.root.display().to_string());
-        let index = term.path_label(&location.file, &location.file.display().to_string());
+        let root = term.relative_path_label(&location.root);
+        let index = term.relative_path_label(&location.file);
         self.row("input", &format!("{root}  {count} files"));
         self.row("index", &index);
 
@@ -223,7 +230,8 @@ impl IndexScreen<'_> {
     }
 
     fn finish(&mut self, summary: &engine::IndexSummary, started: Instant, path: Option<&Path>) {
-        self.row("images", &grouped_count(summary.images));
+        self.warnings
+            .report(Report::DirectorySummary(&summary.counts));
         self.warnings.summary();
         self.row("time", &format!("{:.1} s", started.elapsed().as_secs_f64()));
         self.warnings.warn_missing(summary.missing, path);
@@ -258,7 +266,9 @@ impl Reporter for IndexScreen<'_> {
                 }
                 self.warnings.report(event);
             }
-            Report::DeviceSelected { .. } => self.warnings.report(event),
+            Report::DeviceSelected { .. } | Report::Notice(_) | Report::DirectorySummary(_) => {
+                self.warnings.report(event);
+            }
         }
     }
 }

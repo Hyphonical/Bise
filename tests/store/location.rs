@@ -35,11 +35,10 @@ fn creates_and_resolves_exact_index() -> anyhow::Result<()> {
 
     let found = resolve(Some(&inner_root))?.ok_or_else(|| anyhow::anyhow!("index not found"))?;
     assert_eq!(found.root, inner.root);
-    assert_eq!(found.dir, inner.dir);
     assert_eq!(found.file, inner.file);
-    assert!(outer.dir.is_dir());
+    assert!(outer.file.parent().is_some_and(Path::is_dir));
     assert!(resolve(Some(&child))?.is_none());
-    assert!(!inner.dir.join("index.redb.lock").exists());
+    assert!(!inner_root.join(INDEX_DIR).join("index.redb.lock").exists());
     Ok(())
 }
 

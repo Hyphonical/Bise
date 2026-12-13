@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { SearchHit } from '../types';
   import { locationLabel } from '../types';
-  import { fileName, fileUrl, isVideo } from '../media';
+  import { fileName, fileUrl } from '../media';
   import ScoreBar from './ScoreBar.svelte';
 
   let { hit, onclick }: { hit: SearchHit; onclick: (hit: SearchHit) => void } = $props();
@@ -10,7 +10,7 @@
   let videoFailed: boolean = $state(false);
 
   const name = $derived(fileName(hit.path));
-  const video = $derived(isVideo(hit.path));
+  const video = $derived(hit.location.kind === 'video');
   const url = $derived(fileUrl(hit.path));
   const range = $derived(locationLabel(hit));
 </script>

@@ -15,12 +15,12 @@ use burn::tensor::Device;
 use burn::tensor::DeviceKind;
 use burn::tensor::Tensor;
 use burn::tensor::activation;
-#[cfg(test)]
-use burn::tensor::wgpu::wgpu::DeviceType;
 use burn_store::BurnpackStore;
 use burn_store::ModuleStore;
 
 use crate::tokenizer::Tokenizer;
+pub(crate) use image::normalize as prepare_rgb;
+pub(crate) use vision::VisionModel;
 
 // ── Constants ────────────────────────────────────────────────────────────────
 const EPSILON: f32 = 1e-5;
@@ -38,7 +38,7 @@ pub(crate) struct ImageEncoder {
 }
 
 #[rustfmt::skip]
-pub(super) struct Weights {
+pub(crate) struct Weights {
     store:    BurnpackStore,
     device:   Device,
     vectors:  HashMap<String, Tensor<1>>,
@@ -101,10 +101,14 @@ impl ImageEncoder {
     pub(crate) fn encode(&mut self, bytes: &[u8], format: ImageFormat) -> anyhow::Result<Vec<f32>> {
         self.model.encode(image::load_bytes(bytes, format)?)
     }
+
+    pub(crate) fn vision(&mut self) -> &mut VisionModel {
+        &mut self.model
+    }
 }
 
 impl Weights {
-    fn new(path: &Path, device: &Device) -> Self {
+    pub(crate) fn new(path: &Path, device: &Device) -> Self {
         Self {
             store: BurnpackStore::from_file(path),
             device: device.clone(),
@@ -113,7 +117,7 @@ impl Weights {
         }
     }
 
-    fn device(&self) -> &Device {
+    pub(crate) fn device(&self) -> &Device {
         &self.device
     }
 
@@ -129,7 +133,7 @@ impl Weights {
         self.matrices.insert(name.to_owned(), tensor);
     }
 
-    fn vector(&mut self, name: &str) -> anyhow::Result<Tensor<1>> {
+    pub(crate) fn vector(&mut self, name: &str) -> anyhow::Result<Tensor<1>> {
         Self::weight(&mut self.store, &self.device, &mut self.vectors, name)
     }
 
@@ -137,7 +141,7 @@ impl Weights {
         Self::weight(&mut self.store, &self.device, &mut self.matrices, name)
     }
 
-    fn linear(&mut self, input: Tensor<2>, name: &str) -> anyhow::Result<Tensor<2>> {
+    pub(crate) fn linear(&mut self, input: Tensor<2>, name: &str) -> anyhow::Result<Tensor<2>> {
         Ok(input.matmul(self.matrix(name)?.transpose()))
     }
 
@@ -165,10 +169,13 @@ impl Weights {
         let value = self.linear(input, &format!("{layer}.self_attn.v_proj.weight"))?;
         let length = query.dims()[0];
 
-        let split_heads = |tensor: Tensor<2>| {
-            tensor.reshape([length, HEADS, HEAD_DIM]).swap_dims(0, 1)
-        };
-        let query = rotary(split_heads(query), position.cos.clone(), position.sin.clone());
+        let split_heads =
+            |tensor: Tensor<2>| tensor.reshape([length, HEADS, HEAD_DIM]).swap_dims(0, 1);
+        let query = rotary(
+            split_heads(query),
+            position.cos.clone(),
+            position.sin.clone(),
+        );
         let key = rotary(split_heads(key), position.cos.clone(), position.sin.clone());
         let value = split_heads(value);
 
@@ -222,11 +229,6 @@ impl Weights {
 }
 
 // ── Functions ────────────────────────────────────────────────────────────────
-#[cfg(test)]
-pub(crate) fn device() -> Device {
-    Device::flex()
-}
-
 pub(crate) fn preferred_device() -> (Device, String, bool) {
     for kind in [DeviceKind::DiscreteGpu(0), DeviceKind::IntegratedGpu(0)] {
         if let Ok((device, setup)) = Device::wgpu_options().device_kind(kind).init_with_setup() {
@@ -234,23 +236,6 @@ pub(crate) fn preferred_device() -> (Device, String, bool) {
         }
     }
     (Device::flex(), "CPU".to_string(), false)
-}
-
-#[cfg(test)]
-pub(crate) fn gpu_device() -> anyhow::Result<(Device, String)> {
-    let (device, setup) = Device::wgpu_options()
-        .init_with_setup()
-        .map_err(|error| anyhow::anyhow!("failed to initialize GPU: {error}"))?;
-    let adapter = setup.adapter.get_info();
-    anyhow::ensure!(
-        matches!(
-            adapter.device_type,
-            DeviceType::DiscreteGpu | DeviceType::IntegratedGpu | DeviceType::VirtualGpu
-        ),
-        "WGPU selected a non-GPU device: {}",
-        adapter.name
-    );
-    Ok((device, adapter.name))
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -281,7 +266,9 @@ fn embedding_values(embedding: Tensor<2>, read_error: &'static str) -> anyhow::R
         .sum()
         .sqrt()
         .unsqueeze::<2>();
-    let data = (embedding / magnitude).try_into_data().context(read_error)?;
+    let data = (embedding / magnitude)
+        .try_into_data()
+        .context(read_error)?;
     data.try_into_vec::<f32>().map_err(Into::into)
 }
 

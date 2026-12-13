@@ -10,6 +10,7 @@ mod indexer;
 mod model;
 mod store;
 mod tokenizer;
+mod video;
 mod web;
 
 use std::io;
@@ -29,7 +30,12 @@ fn main() {
         ),
         Action::Download(color) => (run_download(color), color, "download failed", None),
         Action::Index(config) => (cli::run_index(&config), config.color, "index failed", None),
-        Action::Search(config) => (cli::run_search(&config), config.color, "search failed", None),
+        Action::Search(config) => (
+            cli::run_search(&config),
+            config.color,
+            "search failed",
+            None,
+        ),
         Action::Serve(config) => (
             web::run_blocking(&config),
             config.color,

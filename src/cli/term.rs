@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //! Terminal output is best-effort: ignored writes never fail the command.
 
-mod links;
-
+use std::env;
+use std::fmt::Write as _;
 use std::io;
 use std::io::IsTerminal;
 use std::io::Write;
@@ -23,6 +23,9 @@ const CROSS: char = '\u{2715}';
 const STAR: char = '\u{2726}';
 const CHECK: char = '\u{2713}';
 const SECS_PER_DAY: u64 = 86_400;
+const LINK_OPEN: &str = "\x1b]8;;";
+const LINK_END: &str = "\x1b\\";
+const MAX_URI_BYTES: usize = 2_000;
 
 // ── Types ────────────────────────────────────────────────────────────────────
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,7 +59,7 @@ impl Term {
             tty,
             color,
             clock,
-            path_links: color && links::supported(),
+            path_links: color && links_supported(),
         }
     }
 
@@ -76,7 +79,30 @@ impl Term {
     }
 
     pub(crate) fn path_label(&self, path: &Path, text: &str) -> String {
-        links::label(path, text, self.path_links)
+        let text: String = text
+            .chars()
+            .map(|character| {
+                if character.is_control() {
+                    '\u{fffd}'
+                } else {
+                    character
+                }
+            })
+            .collect();
+        if !self.path_links {
+            return text;
+        }
+
+        let Some(uri) = file_uri(path) else {
+            return text;
+        };
+        format!("{LINK_OPEN}{uri}{LINK_END}{text}{LINK_OPEN}{LINK_END}")
+    }
+
+    pub(crate) fn relative_path_label(&self, path: &Path) -> String {
+        let base = env::current_dir().ok();
+        let text = paths::display(path, base.as_deref());
+        self.path_label(path, &text)
     }
 
     pub(crate) fn rule(&self, out: &mut impl Write, label: &str) {
@@ -237,6 +263,196 @@ fn civil_from_days(days: u64) -> (u64, u64, u64) {
         year_of_era + era * 400
     };
     (year, month, day)
+}
+
+fn links_supported() -> bool {
+    if matches!(env::var("TERM").as_deref(), Ok("dumb"))
+        || [
+            "SSH_CONNECTION",
+            "SSH_TTY",
+            "TMUX",
+            "STY",
+            "WSL_DISTRO_NAME",
+        ]
+        .iter()
+        .any(|key| env::var_os(key).is_some())
+    {
+        return false;
+    }
+
+    env::var_os("WT_SESSION").is_some()
+        || env::var_os("KITTY_WINDOW_ID").is_some()
+        || env::var_os("WEZTERM_PANE").is_some()
+        || matches!(
+            env::var("TERM_PROGRAM").as_deref(),
+            Ok("iTerm.app" | "ghostty" | "vscode")
+        )
+        || env::var("VTE_VERSION")
+            .ok()
+            .and_then(|version| version.parse::<u32>().ok())
+            .is_some_and(|version| version >= 5_000)
+}
+
+fn file_uri(path: &Path) -> Option<String> {
+    let absolute = std::path::absolute(path).ok()?;
+    let mut uri = String::from("file://");
+    append_uri_path(&mut uri, &absolute)?;
+    (uri.len() <= MAX_URI_BYTES).then_some(uri)
+}
+
+#[cfg(not(windows))]
+fn append_uri_path(uri: &mut String, path: &Path) -> Option<()> {
+    append_uri_encoded(uri, path.to_str()?)
+}
+
+#[cfg(windows)]
+fn append_uri_path(uri: &mut String, path: &Path) -> Option<()> {
+    use std::path::Component;
+    use std::path::Prefix;
+
+    let mut parts = path.components();
+    let Component::Prefix(prefix) = parts.next()? else {
+        return None;
+    };
+    match prefix.kind() {
+        Prefix::Disk(letter) | Prefix::VerbatimDisk(letter) => {
+            write!(uri, "/{}:", char::from(letter)).ok()?;
+        }
+        Prefix::UNC(host, share) | Prefix::VerbatimUNC(host, share) => {
+            let host = host.to_str()?;
+            if !host
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
+            {
+                return None;
+            }
+            uri.push_str(host);
+            uri.push('/');
+            append_uri_encoded(uri, share.to_str()?)?;
+        }
+        _ => return None,
+    }
+    if parts.next()? != Component::RootDir {
+        return None;
+    }
+
+    uri.push('/');
+    for (index, part) in parts.enumerate() {
+        if index > 0 {
+            uri.push('/');
+        }
+        append_uri_encoded(uri, part.as_os_str().to_str()?)?;
+    }
+    Some(())
+}
+
+fn append_uri_encoded(uri: &mut String, text: &str) -> Option<()> {
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'/' | b'-' | b'.' | b'_' | b'~') {
+            uri.push(char::from(byte));
+        } else {
+            write!(uri, "%{byte:02X}").ok()?;
+        }
+    }
+    Some(())
+}
+
+mod paths {
+    use std::path::Component;
+    use std::path::Components;
+    use std::path::Path;
+    use std::path::PathBuf;
+    use std::path::Prefix;
+
+    // ── Functions ────────────────────────────────────────────────────────────
+    pub(super) fn display(path: &Path, base: Option<&Path>) -> String {
+        if let Some(relative) = base.and_then(|base| relative_to(path, base)) {
+            return relative.display().to_string();
+        }
+
+        display_full(path)
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────────
+    fn relative_to(path: &Path, base: &Path) -> Option<PathBuf> {
+        if !path.is_absolute() || !base.is_absolute() {
+            return None;
+        }
+
+        let mut origin = base.components();
+        let mut target = path.components();
+        if !same_root(&mut origin, &mut target) {
+            return None;
+        }
+
+        let mut origin = origin.peekable();
+        let mut target = target.peekable();
+        while origin
+            .peek()
+            .zip(target.peek())
+            .is_some_and(|(left, right)| left == right)
+        {
+            origin.next();
+            target.next();
+        }
+
+        let mut relative = PathBuf::new();
+        for _ in origin {
+            relative.push("..");
+        }
+        for component in target {
+            relative.push(component.as_os_str());
+        }
+        if relative.as_os_str().is_empty() {
+            relative.push(".");
+        }
+        Some(relative)
+    }
+
+    fn same_root(origin: &mut Components<'_>, target: &mut Components<'_>) -> bool {
+        match (origin.next(), target.next()) {
+            (Some(Component::RootDir), Some(Component::RootDir)) => true,
+            (Some(Component::Prefix(left)), Some(Component::Prefix(right))) => {
+                same_volume(left.kind(), right.kind())
+                    && origin.next() == Some(Component::RootDir)
+                    && target.next() == Some(Component::RootDir)
+            }
+            _ => false,
+        }
+    }
+
+    fn same_volume(left: Prefix<'_>, right: Prefix<'_>) -> bool {
+        match (left, right) {
+            (
+                Prefix::Disk(left) | Prefix::VerbatimDisk(left),
+                Prefix::Disk(right) | Prefix::VerbatimDisk(right),
+            ) => left.eq_ignore_ascii_case(&right),
+            (
+                Prefix::UNC(left_host, left_share) | Prefix::VerbatimUNC(left_host, left_share),
+                Prefix::UNC(right_host, right_share) | Prefix::VerbatimUNC(right_host, right_share),
+            ) => {
+                left_host.eq_ignore_ascii_case(right_host)
+                    && left_share.eq_ignore_ascii_case(right_share)
+            }
+            _ => false,
+        }
+    }
+
+    fn display_full(path: &Path) -> String {
+        let text = path.display().to_string();
+        let Some(Component::Prefix(prefix)) = path.components().next() else {
+            return text;
+        };
+
+        let label = match prefix.kind() {
+            Prefix::VerbatimDisk(_) => text.strip_prefix(r"\\?\").map(str::to_owned),
+            Prefix::VerbatimUNC(..) => text
+                .strip_prefix(r"\\?\UNC\")
+                .map(|share| format!(r"\\{share}")),
+            _ => None,
+        };
+        label.unwrap_or(text)
+    }
 }
 
 #[cfg(test)]

@@ -19,6 +19,7 @@ use crate::store;
 use crate::store::database::ContentHash;
 use crate::store::database::PathRecord;
 use crate::store::database::Store;
+use crate::video;
 
 // ── Constants ────────────────────────────────────────────────────────────────
 const HEADER_BYTES: u64 = 512;
@@ -39,7 +40,13 @@ pub(crate) struct Candidate {
     pub path:   PathBuf,
     pub record: PathRecord,
     pub action: Action,
-    pub format: ImageFormat,
+    pub media:  Media,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Media {
+    Image(ImageFormat),
+    Video,
 }
 
 enum Discovery {
@@ -67,6 +74,15 @@ struct FileStamp {
 }
 
 // ── Impls ────────────────────────────────────────────────────────────────────
+impl Media {
+    pub(crate) fn kind(self) -> &'static str {
+        match self {
+            Self::Image(_) => "image",
+            Self::Video => "video",
+        }
+    }
+}
+
 impl DiscoveryQueue {
     fn visit(
         &mut self,
@@ -134,6 +150,17 @@ pub(crate) fn sniff_image(header: &[u8]) -> Option<ImageFormat> {
     }
 }
 
+pub(crate) fn verify_file(path: &Path, record: &PathRecord) -> anyhow::Result<()> {
+    let stamp = file_stamp(path)?;
+    ensure!(
+        stamp.size == record.size && stamp.modified_ns == record.modified_ns,
+        "file changed while indexing"
+    );
+    let current = fingerprint(path, fs::File::open(path)?, &stamp)?;
+    ensure!(current.hash == record.hash, "file changed while indexing");
+    Ok(())
+}
+
 // ── Helpers ──────────────────────────────────────────────────────────────────
 fn inspect(
     path: &Path,
@@ -144,7 +171,7 @@ fn inspect(
     let relative = path.strip_prefix(root)?;
     let stamp = file_stamp(path)?;
     let mut file = fs::File::open(path).context("opening file")?;
-    let Some(format) = image_format(&mut file)? else {
+    let Some(media) = media_format(&mut file, flags)? else {
         return Ok(None);
     };
 
@@ -158,7 +185,7 @@ fn inspect(
             path: relative.to_path_buf(),
             record,
             action: Action::Unchanged,
-            format,
+            media,
         }));
     }
 
@@ -172,7 +199,7 @@ fn inspect(
         path: relative.to_path_buf(),
         record,
         action,
-        format,
+        media,
     }))
 }
 
@@ -267,22 +294,21 @@ fn add_ignore_file(directory: &Path, matchers: &mut Vec<Gitignore>) -> anyhow::R
     Ok(())
 }
 
-fn image_format(file: &mut fs::File) -> anyhow::Result<Option<ImageFormat>> {
+fn media_format(file: &mut fs::File, flags: IndexFlags) -> anyhow::Result<Option<Media>> {
     let mut header = Vec::new();
     file.by_ref()
         .take(HEADER_BYTES)
         .read_to_end(&mut header)
         .context("reading file header")?;
 
-    let format = sniff_image(&header);
-    ensure!(
-        format.is_some() || !sniff_video(&header),
-        "video indexing is unavailable"
-    );
-    Ok(format)
+    if let Some(format) = sniff_image(&header) {
+        return Ok(Some(Media::Image(format)));
+    }
+    let video = !flags.contains(IndexFlags::IMAGES) && video::content_type(&header).is_some();
+    Ok(video.then_some(Media::Video))
 }
 
-fn riff_type(header: &[u8]) -> Option<&[u8]> {
+pub(crate) fn riff_type(header: &[u8]) -> Option<&[u8]> {
     if !header.starts_with(b"RIFF") {
         return None;
     }
@@ -291,77 +317,6 @@ fn riff_type(header: &[u8]) -> Option<&[u8]> {
         return None;
     }
     header.get(8..12)
-}
-
-fn sniff_video(header: &[u8]) -> bool {
-    riff_type(header) == Some(b"AVI ") || has_video_brand(header) || has_video_doc_type(header)
-}
-
-fn has_video_brand(header: &[u8]) -> bool {
-    let [a, b, c, d, b'f', b't', b'y', b'p', major @ ..] = header else {
-        return false;
-    };
-    let size = u32::from_be_bytes([*a, *b, *c, *d]);
-    if size < 16 || size % 4 != 0 || major.len() < 8 {
-        return false;
-    }
-
-    let end = usize::try_from(size).map_or(header.len(), |size| size.min(header.len()));
-    let (compatible, _) = header[16..end].as_chunks::<4>();
-    let mut brands =
-        std::iter::once(&header[8..12]).chain(compatible.iter().map(|brand| &brand[..]));
-    brands.any(|brand| {
-        matches!(
-            brand,
-            b"isom" | b"iso2" | b"mp41" | b"mp42" | b"avc1" | b"qt  " | b"M4V "
-        )
-    })
-}
-
-fn has_video_doc_type(header: &[u8]) -> bool {
-    let Some(header) = header.strip_prefix(&[0x1A, 0x45, 0xDF, 0xA3]) else {
-        return false;
-    };
-    let Some((size, fields)) = ebml_size(header) else {
-        return false;
-    };
-    let mut fields = &fields[..size.min(fields.len())];
-    while let Some(&first) = fields.first() {
-        let Ok(id_len) = usize::try_from(first.leading_zeros() + 1) else {
-            return false;
-        };
-        if id_len > 4 || id_len > fields.len() {
-            return false;
-        }
-        let (id, rest) = fields.split_at(id_len);
-        let Some((size, value)) = ebml_size(rest) else {
-            return false;
-        };
-        let Some((value, rest)) = value.split_at_checked(size) else {
-            return false;
-        };
-        if id == [0x42, 0x82] {
-            return matches!(value, b"matroska" | b"webm");
-        }
-        fields = rest;
-    }
-    false
-}
-
-fn ebml_size(bytes: &[u8]) -> Option<(usize, &[u8])> {
-    let first = *bytes.first()?;
-    let len = usize::try_from(first.leading_zeros()).ok()? + 1;
-    if len > 8 {
-        return None;
-    }
-    let (encoded, rest) = bytes.split_at_checked(len)?;
-    let mask = 0xFF_u8 >> (len - 1) >> 1;
-    let size = encoded[1..]
-        .iter()
-        .try_fold(usize::from(first & mask), |size, &byte| {
-            size.checked_mul(256)?.checked_add(usize::from(byte))
-        })?;
-    Some((size, rest))
 }
 
 fn file_stamp(path: &Path) -> anyhow::Result<FileStamp> {

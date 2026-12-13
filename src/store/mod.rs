@@ -20,12 +20,9 @@ pub(super) const INDEX_DIR: &str = ".bise";
 const INDEX_FILE: &str = "index.redb";
 
 // ── Types ────────────────────────────────────────────────────────────────────
-#[rustfmt::skip]
 pub(crate) struct IndexLocation {
     pub root: PathBuf,
     pub file: PathBuf,
-    #[cfg(test)]
-    pub dir:  PathBuf,
 }
 
 pub(crate) struct ImageGroups {
@@ -44,13 +41,8 @@ pub(crate) struct ImageGroup {
 // ── Impls ────────────────────────────────────────────────────────────────────
 impl IndexLocation {
     fn new(root: PathBuf) -> Self {
-        let dir = root.join(INDEX_DIR);
-        Self {
-            root,
-            file: dir.join(INDEX_FILE),
-            #[cfg(test)]
-            dir,
-        }
+        let file = root.join(INDEX_DIR).join(INDEX_FILE);
+        Self { root, file }
     }
 }
 

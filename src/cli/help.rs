@@ -47,6 +47,7 @@ const INDEX_OPTIONS: &[HelpRow] = &[
     ["[path]",   "", "Folder to index (defaults to current directory)"],
     ["--force",  "", "Re-embed every file"],
     ["--prune",  "", "Drop entries for deleted files"],
+    ["--images", "", "Index images only; do not check for FFmpeg"],
 ];
 
 #[rustfmt::skip]
@@ -95,7 +96,12 @@ pub(super) fn fail_arg(color: ColorChoice, command: &str, error: &ParseError) ->
     let term = Term::stderr(color);
     let mut err = io::stderr().lock();
     term.cmdline(&mut err, command);
-    term.error(&mut err, &error.title, Some(&error.detail), Some("see bise --help"));
+    term.error(
+        &mut err,
+        &error.title,
+        Some(&error.detail),
+        Some("see bise --help"),
+    );
     Action::Exit(2)
 }
 
@@ -139,7 +145,12 @@ fn print_main_help(term: &Term, out: &mut impl Write) {
     );
 
     term.group(out, "Commands");
-    let width = COMMANDS.iter().map(|(name, _)| name.len()).max().unwrap_or(0) + 2;
+    let width = COMMANDS
+        .iter()
+        .map(|(name, _)| name.len())
+        .max()
+        .unwrap_or(0)
+        + 2;
     for &(name, description) in COMMANDS {
         let label = pad(name, width);
         let _ = writeln!(
@@ -149,11 +160,22 @@ fn print_main_help(term: &Term, out: &mut impl Write) {
             term.paint(description, CYAN),
         );
     }
-    let _ = writeln!(out, "    {}", term.paint("Use bise <command> --help for details.", CYAN));
+    let _ = writeln!(
+        out,
+        "    {}",
+        term.paint("Use bise <command> --help for details.", CYAN)
+    );
 }
 
 fn print_options(term: &Term, out: &mut impl Write, options: &[HelpRow]) {
-    let width = |column: usize| options.iter().map(|row| row[column].len()).max().unwrap_or(0) + 2;
+    let width = |column: usize| {
+        options
+            .iter()
+            .map(|row| row[column].len())
+            .max()
+            .unwrap_or(0)
+            + 2
+    };
     let flag_width = width(0);
     let alias_width = width(1);
 

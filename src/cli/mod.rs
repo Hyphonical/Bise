@@ -96,21 +96,13 @@ struct ParseError {
 impl IndexFlags {
     pub(crate) const FORCE: Self = Self(1 << 1);
     pub(crate) const PRUNE: Self = Self(1 << 2);
+    pub(crate) const IMAGES: Self = Self(1 << 3);
 
     pub(crate) fn contains(self, flag: Self) -> bool {
         self.0 & flag.0 != 0
     }
 
-    #[cfg(test)]
-    pub(crate) fn set(&mut self, flag: Self, on: bool) {
-        if on {
-            self.insert(flag);
-        } else {
-            self.0 &= !flag.0;
-        }
-    }
-
-    fn insert(&mut self, flag: Self) {
+    pub(crate) fn insert(&mut self, flag: Self) {
         self.0 |= flag.0;
     }
 }
@@ -198,7 +190,7 @@ pub(crate) fn run_cluster(config: &ClusterConfig) -> anyhow::Result<()> {
         let arguments: Vec<_> = std::env::args().skip(1).collect();
         term.rule(&mut stderr, "Cluster");
         term.cmdline(&mut stderr, &help::join_command(&arguments));
-        let input = term.path_label(&root, &display_root(&root));
+        let input = term.relative_path_label(&root);
         term.row(&mut stderr, "input", &input, FOREGROUND);
     }
 
@@ -226,7 +218,7 @@ pub(crate) fn run_search(config: &SearchConfig) -> anyhow::Result<()> {
         let arguments: Vec<_> = std::env::args().skip(1).collect();
         term.rule(&mut stderr, "Search");
         term.cmdline(&mut stderr, &help::join_command(&arguments));
-        let input = term.path_label(&root, &display_root(&root));
+        let input = term.relative_path_label(&root);
         term.row(&mut stderr, "input", &input, FOREGROUND);
     }
 
@@ -327,6 +319,7 @@ fn parse_index(raw: &[String], color: ColorChoice) -> Result<Action, ParseError>
             NO_COLOR => {}
             "--force" => flags.insert(IndexFlags::FORCE),
             "--prune" => flags.insert(IndexFlags::PRUNE),
+            "--images" => flags.insert(IndexFlags::IMAGES),
             option if option.starts_with('-') => {
                 return Err(ParseError::unexpected(option, "unrecognized index option"));
             }
@@ -470,20 +463,6 @@ fn parse_port(value: &str) -> Result<u16, ParseError> {
     })
 }
 
-fn display_root(root: &Path) -> String {
-    let path = root.display().to_string();
-    #[cfg(windows)]
-    {
-        if let Some(unc) = path.strip_prefix(r"\\?\UNC\") {
-            return format!(r"\\{unc}");
-        }
-        if let Some(local) = path.strip_prefix(r"\\?\") {
-            return local.to_owned();
-        }
-    }
-    path
-}
-
 fn print_groups(
     term: &Term,
     out: &mut impl Write,
@@ -556,11 +535,7 @@ fn print_hits(term: &Term, out: &mut impl Write, root: &Path, hits: &[engine::Se
             (term.path_label(path, &label), width)
         })
         .collect();
-    let path_width = columns
-        .iter()
-        .map(|(_, width)| *width)
-        .max()
-        .unwrap_or(0);
+    let path_width = columns.iter().map(|(_, width)| *width).max().unwrap_or(0);
     let rank_width = hits.len().to_string().len().max(2);
 
     if !hits.is_empty() {
@@ -570,9 +545,13 @@ fn print_hits(term: &Term, out: &mut impl Write, root: &Path, hits: &[engine::Se
         let rank = format!("{:>rank_width$}", index + 1);
         let padding = " ".repeat(path_width - width + 2);
         let score = format!("({:.0}%)", hit.score * 100.0);
+        let kind = match hit.location {
+            crate::store::database::PieceLocation::Image => "",
+            crate::store::database::PieceLocation::Video { .. } => " [video]",
+        };
         let _ = writeln!(
             out,
-            "  {}   {}{}{}",
+            "  {}   {}{}{}{kind}",
             term.paint(&rank, CYAN),
             term.paint(&label, FOREGROUND),
             padding,

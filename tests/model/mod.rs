@@ -3,16 +3,34 @@
 use std::path::Path;
 use std::time::Instant;
 
+use burn::tensor::Device;
+use burn::tensor::wgpu::wgpu::DeviceType;
+
 use super::TextEncoder;
-use super::device;
-use super::gpu_device;
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+fn gpu_device() -> anyhow::Result<(Device, String)> {
+    let (device, setup) = Device::wgpu_options()
+        .init_with_setup()
+        .map_err(|error| anyhow::anyhow!("failed to initialize GPU: {error}"))?;
+    let adapter = setup.adapter.get_info();
+    anyhow::ensure!(
+        matches!(
+            adapter.device_type,
+            DeviceType::DiscreteGpu | DeviceType::IntegratedGpu | DeviceType::VirtualGpu
+        ),
+        "WGPU selected a non-GPU device: {}",
+        adapter.name
+    );
+    Ok((device, adapter.name))
+}
 
 #[test]
 fn missing_text_weights_are_reported() {
     let result = TextEncoder::load(
         Path::new("missing-text.bpk"),
         Path::new("missing-tokenizer.json"),
-        &device(),
+        &Device::flex(),
     );
     assert!(result.is_err());
 }
@@ -26,7 +44,7 @@ fn gpu_matches_cpu_for_text() -> anyhow::Result<()> {
     let (gpu, name) = gpu_device()?;
     eprintln!("GPU: {name}");
 
-    let mut cpu_model = TextEncoder::load(&weights, &tokenizer, &device())?;
+    let mut cpu_model = TextEncoder::load(&weights, &tokenizer, &Device::flex())?;
     assert!(cpu_model.encode("  ").is_err());
     let start = Instant::now();
     let cpu = cpu_model.encode("a dog on a beach")?;

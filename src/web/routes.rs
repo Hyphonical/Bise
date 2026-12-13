@@ -8,6 +8,7 @@ use anyhow::Context;
 use axum::Json;
 use axum::extract::Query;
 use axum::extract::State;
+use axum::http::HeaderMap;
 use axum::http::StatusCode;
 use axum::http::header;
 use axum::response::IntoResponse;
@@ -22,6 +23,7 @@ use crate::cli::IndexConfig;
 use crate::cli::IndexFlags;
 use crate::cli::SearchConfig;
 use crate::engine;
+use crate::video;
 use crate::web::AppState;
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -56,8 +58,11 @@ pub(super) struct SearchResponse {
 }
 
 #[derive(Serialize)]
+#[rustfmt::skip]
 pub(super) struct IndexResponse {
-    ok: bool,
+    ok:      bool,
+    counts:  engine::MediaCounts,
+    warning: Option<String>,
 }
 
 type ApiError = (StatusCode, Json<ErrorPayload>);
@@ -129,14 +134,19 @@ pub(crate) async fn post_index(
     .map_err(logged_internal)?;
 
     let _ = state.events_tx.send(String::new());
-    result.map_err(logged_internal)?;
+    let summary = result.map_err(logged_internal)?;
 
-    Ok(Json(IndexResponse { ok: true }))
+    Ok(Json(IndexResponse {
+        ok: true,
+        counts: summary.counts,
+        warning: summary.video_warning,
+    }))
 }
 
 pub(crate) async fn get_file(
     State(state): State<Arc<AppState>>,
     Query(request): Query<FileRequest>,
+    headers: HeaderMap,
 ) -> Result<Response, ApiError> {
     let path = std::fs::canonicalize(&request.path).map_err(|error| {
         eprintln!("{}: {error}", request.path.display());
@@ -145,6 +155,12 @@ pub(crate) async fn get_file(
     let allowed = state.files.lock().map_err(internal)?.contains(&path);
     if !allowed || !path.starts_with(&state.root) {
         return Err(error(StatusCode::FORBIDDEN, "file is not a search result"));
+    }
+    if let Some(response) = video::response(&path, &headers)
+        .await
+        .map_err(logged_internal)?
+    {
+        return Ok(response);
     }
     let bytes = tokio::task::spawn_blocking(move || {
         std::fs::read(&path).with_context(|| format!("reading {}", path.display()))
@@ -214,68 +230,5 @@ fn internal(error: impl std::fmt::Display) -> ApiError {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::collections::HashSet;
-    use std::sync::Mutex;
-    use tokio::sync::Semaphore;
-    use tokio::sync::broadcast;
-
-    fn state() -> Arc<AppState> {
-        let (events_tx, _) = broadcast::channel(1);
-        Arc::new(AppState {
-            root: std::env::current_dir().unwrap(),
-            events_tx,
-            operation: Arc::new(Semaphore::new(1)),
-            files: Mutex::new(HashSet::new()),
-        })
-    }
-
-    #[tokio::test]
-    async fn rejects_empty_search_and_invalid_parameters() {
-        let request = SearchRequest {
-            query: " ".to_owned(),
-            weight: 0.5,
-            limit: 24,
-            image: None,
-        };
-        let response = post_search(State(state()), Json(request)).await;
-        assert_eq!(
-            response.err().map(|error| error.0),
-            Some(StatusCode::BAD_REQUEST)
-        );
-
-        let request = SearchRequest {
-            query: "test".to_owned(),
-            weight: 2.0,
-            limit: 24,
-            image: None,
-        };
-        let response = post_search(State(state()), Json(request)).await;
-        assert_eq!(
-            response.err().map(|error| error.0),
-            Some(StatusCode::BAD_REQUEST)
-        );
-    }
-
-    #[tokio::test]
-    async fn rejects_files_that_were_not_search_results() {
-        let request = FileRequest {
-            path: PathBuf::from("Cargo.toml"),
-        };
-        let response = get_file(State(state()), Query(request)).await;
-        assert_eq!(
-            response.err().map(|error| error.0),
-            Some(StatusCode::FORBIDDEN)
-        );
-    }
-
-    #[test]
-    fn preview_type_comes_from_the_file_bytes() {
-        assert_eq!(preview_content_type(b"\x89PNG\r\n\x1A\n"), "image/png");
-        assert_eq!(
-            preview_content_type(b"no image here"),
-            "application/octet-stream"
-        );
-    }
-}
+#[path = "../../tests/web/routes.rs"]
+mod tests;

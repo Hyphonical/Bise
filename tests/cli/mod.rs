@@ -2,6 +2,14 @@
 
 use super::*;
 
+// ── Impls ────────────────────────────────────────────────────────────────────
+impl IndexFlags {
+    pub(crate) fn with(mut self, flag: Self) -> Self {
+        self.insert(flag);
+        self
+    }
+}
+
 #[test]
 fn cluster_accepts_a_folder_and_optional_tuning() {
     let Ok(Action::Cluster(defaults)) = parse_cluster(&[], ColorChoice::Auto) else {
@@ -142,13 +150,14 @@ fn index_rejects_unknown_options() {
 }
 
 #[test]
-fn index_combines_force_and_prune_flags() {
-    let args = ["--force".into(), "--prune".into()];
+fn index_combines_force_prune_and_images_flags() {
+    let args = ["--force".into(), "--prune".into(), "--images".into()];
     let Ok(Action::Index(config)) = parse_index(&args, ColorChoice::Never) else {
         panic!("expected index");
     };
     assert!(config.flags.contains(IndexFlags::FORCE));
     assert!(config.flags.contains(IndexFlags::PRUNE));
+    assert!(config.flags.contains(IndexFlags::IMAGES));
 }
 
 #[test]

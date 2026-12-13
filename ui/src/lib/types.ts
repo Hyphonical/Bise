@@ -12,6 +12,9 @@ export function locationLabel(hit: SearchHit): string | null {
   const location = hit.location;
 
   if (location.kind === 'video') {
+    if (location.start_ms === 0) {
+      return `${(location.end_ms / 1000).toFixed(2)} s`;
+    }
     return `${location.start_ms}–${location.end_ms} ms`;
   }
 

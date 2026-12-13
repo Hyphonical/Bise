@@ -18,7 +18,7 @@ const STD: [f32; 3] = [0.268_629_54, 0.261_302_6, 0.275_777_1];
 
 // ── Types ────────────────────────────────────────────────────────────────────
 #[rustfmt::skip]
-pub(super) struct Image {
+pub(crate) struct Image {
     pub pixels: Vec<f32>,
     pub width:  usize,
     pub height: usize,
@@ -57,7 +57,7 @@ fn resize(image: RgbImage) -> anyhow::Result<RgbImage> {
     ))
 }
 
-fn normalize(image: &RgbImage) -> anyhow::Result<Image> {
+pub(crate) fn normalize(image: &RgbImage) -> anyhow::Result<Image> {
     let round_up = |size: u32| -> anyhow::Result<u32> {
         let blocks = size.checked_add(GRID - 1).context("image is too large")? / GRID;
         blocks.checked_mul(GRID).context("image is too large")

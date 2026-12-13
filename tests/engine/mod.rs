@@ -4,6 +4,7 @@ use std::fs;
 
 use super::*;
 use crate::cli::ColorChoice;
+use crate::cli::Term;
 use crate::indexer::scan;
 use crate::store::database::PathRecord;
 
@@ -62,9 +63,7 @@ fn missing_entries_can_be_pruned_without_deleting_shared_embeddings() -> anyhow:
         ..record.clone()
     };
     store.put_image(Path::new("gone.jpg"), &gone, &[1.0; 1024])?;
-    let mut flags = IndexFlags::default();
-    flags.set(IndexFlags::FORCE, true);
-    flags.set(IndexFlags::PRUNE, true);
+    let flags = IndexFlags::FORCE.with(IndexFlags::PRUNE);
 
     let mut log = Vec::new();
     let term = Term::stderr(ColorChoice::Never);
@@ -131,7 +130,7 @@ fn logs_broken_image_and_continues_indexing() -> anyhow::Result<()> {
         vision: root.join("a-broken"),
         tokenizer: root.join("unused-tokenizer"),
     };
-    let device = model::device();
+    let device = Device::flex();
     let encoders = Encoders {
         files: &files,
         device: &device,
@@ -143,6 +142,7 @@ fn logs_broken_image_and_continues_indexing() -> anyhow::Result<()> {
         root: &root,
         encoders,
         refreshed: BTreeSet::new(),
+        video: None,
     };
     run.process(candidates, &|_| {}, &mut warnings);
     warnings.summary();
@@ -158,7 +158,11 @@ fn logs_broken_image_and_continues_indexing() -> anyhow::Result<()> {
         "{log}"
     );
     assert!(!log.contains("b-unsupported"), "{log}");
-    assert!(database.get_path(Path::new("c-not-an-image.jpg"))?.is_none());
+    assert!(
+        database
+            .get_path(Path::new("c-not-an-image.jpg"))?
+            .is_none()
+    );
     assert!(database.get_path(Path::new("d-extensionless"))?.is_some());
     drop(database);
     fs::remove_dir_all(root)?;
@@ -190,13 +194,16 @@ fn search_logs_unreadable_results_and_still_returns_matches() -> anyhow::Result<
         embedding: &embedding,
         limit: 2,
     };
-    let hits = collect_hits(&[location], &query, &mut warnings)?;
+    let hits = collect_hits_excluding(&[location], &query, None, &mut warnings)?;
 
     assert_eq!(hits.len(), 2);
     assert_eq!(warnings.count, 2);
     let log = String::from_utf8(log)?;
     assert!(log.contains("missing-image"), "{log}");
-    assert!(log.contains("replaced-image: result is not a regular file"), "{log}");
+    assert!(
+        log.contains("replaced-image: result is not a regular file"),
+        "{log}"
+    );
     fs::remove_dir_all(root)?;
     Ok(())
 }

@@ -17,17 +17,17 @@ use crate::cli::FileWarnings;
 use crate::cli::IndexConfig;
 use crate::cli::IndexFlags;
 use crate::cli::SearchConfig;
-#[cfg(test)]
-use crate::cli::Term;
 use crate::download;
 use crate::indexer::Action;
 use crate::indexer::Candidate;
+use crate::indexer::Media;
 use crate::model;
 use crate::store;
 use crate::store::database::ContentHash;
 use crate::store::database::Identity;
 use crate::store::database::PieceLocation;
 use crate::store::database::Store;
+use crate::video;
 
 // ── Types ────────────────────────────────────────────────────────────────────
 #[rustfmt::skip]
@@ -52,12 +52,20 @@ struct IndexRun<'a> {
     root:      &'a Path,
     encoders:  Encoders<'a>,
     refreshed: BTreeSet<ContentHash>,
+    video:     Option<video::Indexer>,
 }
 
 #[rustfmt::skip]
 pub(crate) struct IndexSummary {
-    pub images:  usize,
-    pub missing: usize,
+    pub counts:        MediaCounts,
+    pub missing:       usize,
+    pub video_warning: Option<String>,
+}
+
+#[derive(Default, Serialize)]
+pub(crate) struct MediaCounts {
+    pub images: usize,
+    pub videos: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -67,6 +75,8 @@ pub(crate) enum Report<'a> {
     FilesFinished,
     FileError(&'a Path, &'a anyhow::Error),
     DeviceSelected { name: &'a str, is_gpu: bool },
+    Notice(&'a str),
+    DirectorySummary(&'a MediaCounts),
 }
 
 #[rustfmt::skip]
@@ -121,8 +131,8 @@ impl IndexRun<'_> {
         candidates: Vec<Candidate>,
         progress: &dyn Fn(String),
         reporter: &mut impl Reporter,
-    ) -> usize {
-        let mut images = 0;
+    ) -> MediaCounts {
+        let mut counts = MediaCounts::default();
         let total = candidates.len();
         progress(format!("indexing {total} files"));
 
@@ -131,13 +141,16 @@ impl IndexRun<'_> {
             let done = index + 1;
             progress(format!("indexing {done} of {total}"));
             match self.index_file(&candidate, &path) {
-                Ok(()) => images += 1,
+                Ok(()) => match candidate.media {
+                    Media::Image(_) => counts.images += 1,
+                    Media::Video => counts.videos += 1,
+                },
                 Err(error) => reporter.record(&path, &error),
             }
             reporter.report(Report::FileFinished { done, total });
         }
         reporter.report(Report::FilesFinished);
-        images
+        counts
     }
 
     fn index_file(&mut self, candidate: &Candidate, path: &Path) -> anyhow::Result<()> {
@@ -145,7 +158,7 @@ impl IndexRun<'_> {
             path: relative,
             record,
             action,
-            format,
+            media,
         } = candidate;
         if *action == Action::Unchanged {
             return Ok(());
@@ -154,9 +167,24 @@ impl IndexRun<'_> {
             return self.database.attach_path(relative, record);
         }
 
-        let bytes = read_checked(path, &record.hash)?;
-        let embedding = self.encoders.image()?.encode(&bytes, *format)?;
-        self.database.put_image(relative, record, &embedding)?;
+        match media {
+            Media::Image(format) => {
+                let bytes = read_checked(path, &record.hash)?;
+                let embedding = self.encoders.image()?.encode(&bytes, *format)?;
+                self.database.put_image(relative, record, &embedding)?;
+            }
+            Media::Video => {
+                let video = self
+                    .video
+                    .as_mut()
+                    .context("video indexing is unavailable")?;
+                let device = self.encoders.device;
+                let vision = self.encoders.image()?.vision();
+                let embedded = video.embed(path, vision, device)?;
+                crate::indexer::verify_file(path, record)?;
+                self.database.put_video(relative, record, &embedded)?;
+            }
+        }
         self.refreshed.insert(record.hash);
         Ok(())
     }
@@ -165,7 +193,7 @@ impl IndexRun<'_> {
         let hash = &candidate.record.hash;
         match candidate.action {
             Action::Duplicate => Ok(self.refreshed.contains(hash)),
-            Action::Reuse => self.database.matches_type(hash, "image"),
+            Action::Reuse => self.database.matches_type(hash, candidate.media.kind()),
             Action::Unchanged | Action::Embed => Ok(false),
         }
     }
@@ -175,12 +203,13 @@ impl IndexRun<'_> {
 pub(crate) fn run_index_with_progress(
     config: &IndexConfig,
     progress: &dyn Fn(String),
-) -> anyhow::Result<()> {
+) -> anyhow::Result<IndexSummary> {
     FileWarnings::on_stderr(config.color, |output| {
         let summary = index_folder(config, progress, output)?;
+        output.report(Report::DirectorySummary(&summary.counts));
         output.warn_missing(summary.missing, config.path.as_deref());
         output.summary();
-        Ok(())
+        Ok(summary)
     })
 }
 
@@ -217,16 +246,23 @@ pub(crate) fn index_folder(
     reporter: &mut impl Reporter,
 ) -> anyhow::Result<IndexSummary> {
     let requested = store::requested_root(config.path.as_deref())?;
+    let (video, video_warning) = video_tools(config.flags);
+    if let Some(warning) = &video_warning {
+        reporter.report(Report::Notice(warning));
+    }
     let files = download::resolve_model_files()?;
     let identity = model_identity();
     let location = store::create(Some(&requested))?;
     let database = Store::create(&location.file, &identity)
         .with_context(|| format!("opening index {}", location.file.display()))?;
 
-    let candidates =
-        crate::indexer::scan(&location.root, &database, config.flags, |path, error| {
-            reporter.record(path, error);
-        })?;
+    let mut flags = config.flags;
+    if video.is_none() {
+        flags.insert(IndexFlags::IMAGES);
+    }
+    let candidates = crate::indexer::scan(&location.root, &database, flags, |path, error| {
+        reporter.record(path, error);
+    })?;
     let (device, name, is_gpu) = model::preferred_device();
     reporter.report(Report::DeviceSelected {
         name: &name,
@@ -239,18 +275,29 @@ pub(crate) fn index_folder(
         root:      &location.root,
         encoders:  Encoders::new(&files, &device),
         refreshed: BTreeSet::new(),
+        video,
     };
-    let images = run.process(candidates, progress, reporter);
+    let counts = run.process(candidates, progress, reporter);
     let missing = prune_missing(&database, &location.root, config.flags, reporter)?;
-    #[rustfmt::skip]
     let summary = IndexSummary {
-        images,
+        counts,
         missing,
+        video_warning,
     };
     Ok(summary)
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
+fn video_tools(flags: IndexFlags) -> (Option<video::Indexer>, Option<String>) {
+    if flags.contains(IndexFlags::IMAGES) {
+        return (None, None);
+    }
+    match video::Indexer::detect() {
+        Ok(tools) => (Some(tools), None),
+        Err(error) => (None, Some(format!("{error}; indexing images only."))),
+    }
+}
+
 fn search_indexes(
     config: &SearchConfig,
     image_bytes: Option<&[u8]>,
@@ -428,15 +475,6 @@ fn combine_query(
         }
     }
     Ok(query)
-}
-
-#[cfg(test)]
-fn collect_hits(
-    indexes: &[store::IndexLocation],
-    query: &SearchQuery<'_>,
-    reporter: &mut impl Reporter,
-) -> anyhow::Result<Vec<SearchHit>> {
-    collect_hits_excluding(indexes, query, None, reporter)
 }
 
 fn collect_hits_excluding(

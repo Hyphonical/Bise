@@ -8,7 +8,7 @@
   import Window from './lib/elements/Window.svelte';
   import ScoreBar from './lib/elements/ScoreBar.svelte';
   import StatusDot from './lib/elements/StatusDot.svelte';
-  import { fileName, fileUrl, isVideo } from './lib/media';
+  import { fileName, fileUrl } from './lib/media';
   import type { AttachedImage, SearchHit } from './lib/types';
   import { locationLabel } from './lib/types';
 
@@ -19,6 +19,8 @@
   let weight: number = $state(0.5);
   let loading: boolean = $state(false);
   let indexing: boolean = $state(false);
+  let indexNotice: string | null = $state(null);
+  let indexCounts: string | null = $state(null);
   let selected: SearchHit | null = $state(null);
   let searched: boolean = $state(false);
   let copied: boolean = $state(false);
@@ -87,10 +89,14 @@
     }
 
     indexing = true;
+    indexNotice = null;
+    indexCounts = null;
     store.searchError = null;
 
     try {
-      await api.startIndex();
+      const { counts, warning } = await api.startIndex();
+      indexNotice = warning;
+      indexCounts = `${counts.images} images · ${counts.videos} videos`;
       await refreshStatus();
     } catch (error) {
       store.searchError = messageOf(error);
@@ -201,6 +207,8 @@
           indexing…
         {:else if store.statusError}
           status: {store.statusError}
+        {:else if indexCounts}
+          {indexCounts}
         {:else if store.status?.ok && typeof store.status.count === 'number'}
           ready: {store.status.count} files indexed
         {:else if store.status?.ok}
@@ -215,10 +223,13 @@
   {#if store.searchError}
     <p class="error frame" role="alert">{store.searchError}</p>
   {/if}
+  {#if indexNotice}
+    <p class="notice frame" role="status">{indexNotice}</p>
+  {/if}
 
   {#if idle}
     <section class="idle">
-      <h1>Local semantic search for images.</h1>
+      <h1>Local semantic search for images and video.</h1>
       <p>Describe what you remember. Drop an image to find similar frames.</p>
     </section>
   {:else if store.results.length > 0}
@@ -238,7 +249,7 @@
   {@const range = locationLabel(hit)}
   <Window title={fileName(hit.path)} onclose={() => (selected = null)}>
     <div class="preview">
-      {#if isVideo(hit.path)}
+      {#if hit.location.kind === 'video'}
         <video src={fileUrl(hit.path)} controls muted></video>
       {:else}
         <img src={fileUrl(hit.path)} alt={fileName(hit.path)} />
@@ -247,16 +258,18 @@
     <div class="detail">
       <p class="path">{hit.path}</p>
       <p><span class="label">score</span> <ScoreBar score={hit.score} /></p>
-      <p><span class="label">type</span> {isVideo(hit.path) ? 'video' : 'image'}</p>
+      <p><span class="label">type</span> {hit.location.kind}</p>
       {#if range}
-        <p><span class="label">location</span> {range}</p>
+        <p><span class="label">duration</span> {range}</p>
       {/if}
       <div class="actions">
         <button type="button" class="frame action" onclick={() => openFile(hit.path)}>OPEN</button>
         <button type="button" class="frame action" onclick={() => void copyPath(hit.path)}>
           {copied ? 'COPIED' : 'COPY PATH'}
         </button>
-        <button type="button" class="frame action" onclick={() => void searchSimilar(hit)}>SEARCH SIMILAR</button>
+        {#if hit.location.kind === 'image'}
+          <button type="button" class="frame action" onclick={() => void searchSimilar(hit)}>SEARCH SIMILAR</button>
+        {/if}
       </div>
     </div>
   </Window>
@@ -375,13 +388,19 @@
     opacity: 0.5;
     cursor: default;
   }
-  .error {
+  .error,
+  .notice {
     flex: none;
     background: var(--background);
-    color: var(--red);
     padding: 0.5rem 0.6rem;
     margin-bottom: 0.75rem;
     font-size: 0.8rem;
+  }
+  .error {
+    color: var(--red);
+  }
+  .notice {
+    color: var(--foreground);
   }
   .idle {
     flex: 1;

@@ -27,6 +27,33 @@ impl Drop for TestDir {
     }
 }
 
+impl Store {
+    fn search(&self, input: &[f32], limit: usize) -> anyhow::Result<Vec<SearchHit>> {
+        self.search_scoped(input, limit, Path::new(""), &[])
+    }
+
+    fn get_file(&self, hash: &ContentHash) -> anyhow::Result<Option<(FileRecord, Vec<Segment>)>> {
+        let transaction = self.database.begin_read()?;
+        let files = transaction.open_table(FILES)?;
+        let Some(value) = files.get(hash.as_slice())? else {
+            return Ok(None);
+        };
+        let file = serde_json::from_slice(value.value())?;
+        let embeddings = transaction.open_table(EMBEDDINGS)?;
+        let mut segments = Vec::new();
+        let start = segment_key(hash, 0);
+        let end = segment_key(hash, u32::MAX);
+        for entry in embeddings.range(start.as_slice()..=end.as_slice())? {
+            let (key, value) = entry?;
+            ensure!(key.value().len() == SEGMENT_KEY_BYTES, "invalid embedding key");
+            let (location, code) = decode_embedding(value.value())?;
+            segments.push(Segment { location, code: *code });
+        }
+        ensure!(!segments.is_empty(), "file has no embeddings");
+        Ok(Some((file, segments)))
+    }
+}
+
 fn identity() -> Identity {
     Identity {
         model: "weights fingerprint".into(),
@@ -305,7 +332,7 @@ fn finds_duplicates_renames_and_changes() -> anyhow::Result<()> {
     assert_eq!(candidates[0].action, Action::Unchanged);
     assert_eq!(candidates[1].action, Action::Reuse);
     let mut force = IndexFlags::default();
-    force.set(IndexFlags::FORCE, true);
+    force.insert(IndexFlags::FORCE);
     let forced = scan(force)?;
     assert_eq!(forced[0].action, Action::Embed);
     assert_eq!(forced[1].action, Action::Duplicate);

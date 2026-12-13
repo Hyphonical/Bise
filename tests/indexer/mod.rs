@@ -30,7 +30,11 @@ fn checks_video_container_fields() {
         (b"\x1A\x45\xDF\xA3\x86\x42\x82\x84webm", false),
     ];
     for (header, expected) in cases {
-        assert_eq!(sniff_video(header), *expected, "{header:?}");
+        assert_eq!(
+            video::content_type(header).is_some(),
+            *expected,
+            "{header:?}"
+        );
     }
 }
 

@@ -73,7 +73,7 @@ pub(crate) fn run(term: &Term, stderr: &mut io::StderrLock<'_>) -> anyhow::Resul
     term.rule(stderr, "Download");
     term.cmdline(stderr, "bise download");
     term.row(stderr, "model", "Mistral-Multimodal-Embed-1B", FOREGROUND);
-    let target = term.path_label(&directory, &directory.display().to_string());
+    let target = term.relative_path_label(&directory);
     term.row(stderr, "target", &target, FOREGROUND);
     for file in FILES {
         fetch(file, &directory, term, stderr)?;
@@ -89,6 +89,10 @@ pub(crate) fn resolve_model_files() -> anyhow::Result<ModelFiles> {
         vision: find_file(&directories, "vision.bpk")?,
         tokenizer: find_file(&directories, "tokenizer.json")?,
     })
+}
+
+pub(crate) fn resolve_weight(name: &str) -> anyhow::Result<PathBuf> {
+    find_file(&model_directories()?, name)
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -253,12 +257,9 @@ fn checksum_matches(digest: &[u8], expected: &str) -> bool {
     let (pairs, remainder) = expected.as_bytes().as_chunks::<2>();
     remainder.is_empty()
         && pairs.len() == digest.len()
-        && digest
-            .iter()
-            .zip(pairs)
-            .all(|(&byte, pair)| {
-                pair[0] == HEX[usize::from(byte >> 4)] && pair[1] == HEX[usize::from(byte & 15)]
-            })
+        && digest.iter().zip(pairs).all(|(&byte, pair)| {
+            pair[0] == HEX[usize::from(byte >> 4)] && pair[1] == HEX[usize::from(byte & 15)]
+        })
 }
 
 #[cfg(test)]

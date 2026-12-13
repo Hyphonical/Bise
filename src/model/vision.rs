@@ -27,7 +27,7 @@ const THETA: f32 = 10_000.0;
 const MAX_SCORE_BYTES: usize = 512 * 1024 * 1024;
 
 // ── Types ────────────────────────────────────────────────────────────────────
-pub(super) struct VisionModel {
+pub(crate) struct VisionModel {
     weights: Weights,
 }
 
@@ -40,13 +40,19 @@ struct PatchGrid {
 
 // ── Impls ────────────────────────────────────────────────────────────────────
 impl VisionModel {
-    pub(super) fn load(path: &Path, device: &Device) -> Self {
+    pub(crate) fn load(path: &Path, device: &Device) -> Self {
         Self {
             weights: Weights::new(path, device),
         }
     }
 
     pub(super) fn encode(&mut self, image: Image) -> anyhow::Result<Vec<f32>> {
+        let (hidden, [height, width]) = self.patch_tokens(image)?;
+        let merged = self.merge_patches(hidden, [height, width])?;
+        self.project_tokens(merged)
+    }
+
+    pub(crate) fn patch_tokens(&mut self, image: Image) -> anyhow::Result<(Tensor<2>, [usize; 2])> {
         let grid = PatchGrid::new(&image)?;
         let pixels = patch_pixels(&image, &grid);
         drop(image);
@@ -61,10 +67,38 @@ impl VisionModel {
         };
         for index in 0..LAYERS {
             let layer = format!("vision_model.layers.{index}");
-            hidden = self.weights.transformer_block::<HEADS>(hidden, &layer, &attention)?;
+            hidden = self
+                .weights
+                .transformer_block::<HEADS>(hidden, &layer, &attention)?;
         }
 
-        let embedding = self.project(hidden, &grid)?;
+        let weight = self
+            .weights
+            .vector("vision_model.pre_mm_projector_norm.weight")?;
+        Ok((rms_norm(hidden, weight), [grid.height, grid.width]))
+    }
+
+    pub(crate) fn merge_patches(
+        &mut self,
+        patches: Tensor<2>,
+        [height, width]: [usize; 2],
+    ) -> anyhow::Result<Tensor<2>> {
+        let merged = patches
+            .reshape([height / 2, 2, width / 2, 2, DIM])
+            .permute([0, 2, 4, 1, 3])
+            .reshape([height * width / 4, DIM * 4]);
+        self.weights
+            .linear(merged, "vision_model.patch_merger.merging_layer.weight")
+    }
+
+    pub(crate) fn project_tokens(&mut self, tokens: Tensor<2>) -> anyhow::Result<Vec<f32>> {
+        let weight = self
+            .weights
+            .vector("vision_model.contrastive_pre_norm.weight")?;
+        let pooled = rms_norm(tokens, weight).max_dim(0);
+        let embedding = self
+            .weights
+            .linear(pooled, "vision_model.visual_projection.weight")?;
         let result = embedding_values(embedding, "reading image embedding")?;
         ensure!(
             result.len() == DIM && result.iter().all(|value| value.is_finite()),
@@ -100,25 +134,10 @@ impl VisionModel {
         );
 
         let data = tensor.to_data()?.convert::<f32>();
-        let weight = Tensor::<4>::from_data(data, self.weights.device()).reshape([DIM, PATCH_VALUES]);
+        let weight =
+            Tensor::<4>::from_data(data, self.weights.device()).reshape([DIM, PATCH_VALUES]);
         self.weights.insert_matrix(name, weight.clone());
         Ok(weight)
-    }
-
-    fn project(&mut self, hidden: Tensor<2>, grid: &PatchGrid) -> anyhow::Result<Tensor<2>> {
-        let weight = self.weights.vector("vision_model.pre_mm_projector_norm.weight")?;
-        let hidden = rms_norm(hidden, weight);
-        let merged = hidden
-            .reshape([grid.height / 2, 2, grid.width / 2, 2, DIM])
-            .permute([0, 2, 4, 1, 3])
-            .reshape([grid.count / 4, DIM * 4]);
-        let merged = self
-            .weights
-            .linear(merged, "vision_model.patch_merger.merging_layer.weight")?;
-
-        let weight = self.weights.vector("vision_model.contrastive_pre_norm.weight")?;
-        let pooled = rms_norm(merged, weight).max_dim(0);
-        self.weights.linear(pooled, "vision_model.visual_projection.weight")
     }
 }
 
@@ -135,7 +154,11 @@ impl PatchGrid {
             score_bytes <= MAX_SCORE_BYTES,
             "image is too large for vision attention without resizing"
         );
-        Ok(Self { height, width, count })
+        Ok(Self {
+            height,
+            width,
+            count,
+        })
     }
 
     fn positions(&self) -> impl Iterator<Item = (usize, usize)> + '_ {

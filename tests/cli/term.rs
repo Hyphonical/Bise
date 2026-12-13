@@ -63,6 +63,77 @@ fn path_links_encode_targets_and_neutralize_controls_in_labels() {
 }
 
 #[test]
+fn displays_paths_relative_to_the_working_directory() {
+    #[cfg(windows)]
+    #[rustfmt::skip]
+    let (base, cases) = (r"C:\work\bise", [
+        (r"\\?\C:\work\bise\demo",                 "demo"),
+        (r"\\?\C:\work\bise\demo\.bise\index.redb", r"demo\.bise\index.redb"),
+        (r"\\?\C:\work\photos",                    r"..\photos"),
+        (r"\\?\C:\work\bise",                      "."),
+    ]);
+    #[cfg(not(windows))]
+    #[rustfmt::skip]
+    let (base, cases) = ("/work/bise", [
+        ("/work/bise/demo",                 "demo"),
+        ("/work/bise/demo/.bise/index.redb", "demo/.bise/index.redb"),
+        ("/work/photos",                    "../photos"),
+        ("/work/bise",                      "."),
+    ]);
+
+    for (path, expected) in cases {
+        assert_eq!(
+            paths::display(Path::new(path), Some(Path::new(base))),
+            expected,
+            "path: {path}"
+        );
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn displays_full_paths_on_other_drives_and_shares() {
+    #[rustfmt::skip]
+    let cases = [
+        (r"C:\work\bise",         r"D:\photos",                  r"D:\photos"),
+        (r"C:\work\bise",         r"\\?\D:\photos",              r"D:\photos"),
+        (r"\\server\photos\bise", r"\\?\UNC\server\other\demo",  r"\\server\other\demo"),
+        (r"\\server\photos\bise", r"\\?\UNC\server\photos\demo", r"..\demo"),
+    ];
+
+    for (base, path, expected) in cases {
+        assert_eq!(
+            paths::display(Path::new(path), Some(Path::new(base))),
+            expected,
+            "path: {path}"
+        );
+    }
+}
+
+#[test]
+fn relative_path_labels_keep_absolute_link_targets() -> io::Result<()> {
+    let base = std::env::current_dir()?;
+    let root = Path::new("demo folder");
+    let index = root.join(".bise").join("index.redb");
+    let term = Term {
+        path_links: true,
+        ..plain_term()
+    };
+
+    for relative in [root, index.as_path()] {
+        let path = base.join(relative);
+        let text = relative.to_string_lossy();
+        assert_eq!(plain_term().relative_path_label(&path), text);
+
+        let linked = term.relative_path_label(&path);
+        assert!(linked.starts_with("\x1b]8;;file://"), "{linked:?}");
+        assert!(linked.contains("demo%20folder"), "{linked:?}");
+        assert_eq!(linked, term.path_label(&path, &text));
+    }
+    Ok(())
+}
+
+#[test]
 fn formats_unix_seconds_as_utc() {
     for (secs, expected) in CASES {
         assert_eq!(timestamp_from_secs(*secs), *expected, "secs: {secs}");

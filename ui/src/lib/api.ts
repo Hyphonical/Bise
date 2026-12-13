@@ -50,10 +50,16 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await response.text()) as unknown as T;
 }
 
+interface IndexResponse {
+  ok: boolean;
+  counts: { images: number; videos: number };
+  warning: string | null;
+}
+
 export interface BiseApi {
   status(): Promise<StatusPayload>;
   search(input: SearchInput): Promise<SearchHit[]>;
-  startIndex(): Promise<{ ok: boolean }>;
+  startIndex(): Promise<IndexResponse>;
 }
 
 const http: BiseApi = {
@@ -69,7 +75,7 @@ const http: BiseApi = {
     return data.results ?? [];
   },
   startIndex: () =>
-    request<{ ok: boolean }>('/api/index', { method: 'POST', body: JSON.stringify({}) })
+    request<IndexResponse>('/api/index', { method: 'POST', body: JSON.stringify({}) })
 };
 
 export const api: BiseApi = http;

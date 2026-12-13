@@ -2,7 +2,8 @@
 
 use std::path::Path;
 
-use super::device;
+use burn::tensor::Device;
+
 use super::image::Image;
 use super::vision::VisionModel;
 
@@ -10,7 +11,7 @@ use super::vision::VisionModel;
 #[ignore = "requires local model weights"]
 fn image_model_produces_finite_embedding() -> anyhow::Result<()> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut model = VisionModel::load(&root.join("model/vision.bpk"), &device());
+    let mut model = VisionModel::load(&root.join("model/vision.bpk"), &Device::flex());
     let image = Image {
         pixels: vec![0.0; 3 * 28 * 28],
         width: 28,

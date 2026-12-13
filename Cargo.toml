@@ -1,6 +1,6 @@
 [package]
 name = "bise"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 description = "Local, offline semantic search for images and video. Pure-Rust single binary on the Burn Flex backend."
 license = "AGPL-3.0-only"
@@ -27,7 +27,7 @@ serde_json = "1"
 sha2 = "0.11.3"
 tauri = "2"
 tokenizers = { version = "0.22", default-features = false, features = ["fancy-regex"] }
-tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 
 [target.'cfg(windows)'.dependencies]

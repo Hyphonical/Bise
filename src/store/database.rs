@@ -29,7 +29,7 @@ const META: TableDefinition<&str, &[u8]> = TableDefinition::new("meta");
 const PATHS: TableDefinition<&[u8], &[u8]> = TableDefinition::new("paths");
 const FILES: TableDefinition<&[u8], &[u8]> = TableDefinition::new("files");
 const EMBEDDINGS: TableDefinition<&[u8], &[u8]> = TableDefinition::new("embeddings");
-const FORMAT_VERSION: &[u8] = b"2";
+const FORMAT_VERSION: &[u8] = env!("CARGO_PKG_VERSION").as_bytes();
 const LOCATION_BYTES: usize = 17;
 const HASH_BYTES: usize = 32;
 const SEGMENT_KEY_BYTES: usize = HASH_BYTES + size_of::<u32>();
@@ -156,6 +156,26 @@ impl Store {
         self.put(path, record, &file, &[segment])
     }
 
+    pub(crate) fn put_video(
+        &self,
+        path: &Path,
+        record: &PathRecord,
+        video: &crate::video::IndexedVideo,
+    ) -> anyhow::Result<()> {
+        let code = self.quantizer().encode(&video.embedding)?;
+        let file = FileRecord {
+            media_type: "video".to_owned(),
+        };
+        let segment = Segment {
+            location: PieceLocation::Video {
+                start_ms: 0,
+                end_ms: video.duration_ms,
+            },
+            code,
+        };
+        self.put(path, record, &file, &[segment])
+    }
+
     pub(super) fn put(
         &self,
         path: &Path,
@@ -186,11 +206,6 @@ impl Store {
         }
         transaction.commit()?;
         Ok(())
-    }
-
-    #[cfg(test)]
-    pub(crate) fn search(&self, input: &[f32], limit: usize) -> anyhow::Result<Vec<SearchHit>> {
-        self.search_scoped(input, limit, Path::new(""), &[])
     }
 
     pub(crate) fn search_scoped(
@@ -276,31 +291,6 @@ impl Store {
         }
         transaction.commit()?;
         Ok(())
-    }
-
-    #[cfg(test)]
-    pub(super) fn get_file(
-        &self,
-        hash: &ContentHash,
-    ) -> anyhow::Result<Option<(FileRecord, Vec<Segment>)>> {
-        let transaction = self.database.begin_read()?;
-        let files = transaction.open_table(FILES)?;
-        let Some(value) = files.get(hash.as_slice())? else {
-            return Ok(None);
-        };
-        let file = serde_json::from_slice(value.value())?;
-        let embeddings = transaction.open_table(EMBEDDINGS)?;
-        let mut segments = Vec::new();
-        let start = segment_key(hash, 0);
-        let end = segment_key(hash, u32::MAX);
-        for entry in embeddings.range(start.as_slice()..=end.as_slice())? {
-            let (key, value) = entry?;
-            ensure!(key.value().len() == SEGMENT_KEY_BYTES, "invalid embedding key");
-            let (location, code) = decode_embedding(value.value())?;
-            segments.push(Segment { location, code: *code });
-        }
-        ensure!(!segments.is_empty(), "file has no embeddings");
-        Ok(Some((file, segments)))
     }
 
     pub(crate) fn remove_path(&self, path: &Path) -> anyhow::Result<bool> {
@@ -396,7 +386,10 @@ fn read_seed(meta: &impl ReadableTable<&'static str, &'static [u8]>) -> anyhow::
 }
 
 fn validate_segments(segments: &[Segment]) -> anyhow::Result<()> {
-    ensure!(!segments.is_empty(), "file must have at least one embedding");
+    ensure!(
+        !segments.is_empty(),
+        "file must have at least one embedding"
+    );
     ensure!(u32::try_from(segments.len()).is_ok(), "too many segments");
     for segment in segments {
         encode_location(segment.location)?;
@@ -487,7 +480,10 @@ fn best_segments(
         let similarity = query.score(code);
         ensure!(similarity.is_finite(), "query score is not finite");
 
-        let candidate = SegmentMatch { similarity, location };
+        let candidate = SegmentMatch {
+            similarity,
+            location,
+        };
         best.entry(hash)
             .and_modify(|previous| {
                 if similarity > previous.similarity {
