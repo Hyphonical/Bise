@@ -18,7 +18,7 @@ Indexing and search run on your machine, offline after the model download.
 
 <p align="center">
 <strong>Contents</strong><br>
-01 <a href="#features">Features</a> · 02 <a href="#status">Status</a> · 03 <a href="#quickstart">Quickstart</a> · 04 <a href="#commands">Commands</a> · 05 <a href="#how-it-works">How it works</a> · 06 <a href="#video-indexing">Video indexing</a> · 07 <a href="#updating-an-index">Updating an index</a> · 08 <a href="#building-from-source">Building from source</a> · 09 <a href="#license">License</a>
+01 <a href="#features">Features</a> · 02 <a href="#demo">Demo</a> · 03 <a href="#status">Status</a> · 04 <a href="#quickstart">Quickstart</a> · 05 <a href="#commands">Commands</a> · 06 <a href="#how-it-works">How it works</a> · 07 <a href="#video-indexing">Video indexing</a> · 08 <a href="#updating-an-index">Updating an index</a> · 09 <a href="#building-from-source">Building from source</a> · 10 <a href="#license">License</a>
 </p>
 
 <a name="features"></a>
@@ -32,11 +32,19 @@ Indexing and search run on your machine, offline after the model download.
 - <img src="assets/icons/cluster.svg" alt="" width="18" style="vertical-align: middle"> **Clustering** — let Bise group your images for you, so you can browse instead of scrolling
 - <img src="assets/icons/package.svg" alt="" width="18" style="vertical-align: middle"> **Single binary** — no Python environment, no container runtime, no cloud services to set up
 - <img src="assets/icons/lock.svg" alt="" width="18" style="vertical-align: middle"> **Private by design** — your photos and videos stay on your machine; the web UI listens on localhost only
+<a name="demo"></a>
+
+<img src="assets/chapters/02-demo-dark.svg#gh-dark-mode-only" alt="Demo">
+<img src="assets/chapters/02-demo-light.svg#gh-light-mode-only" alt="Demo">
+
+<p align="center">
+<img src="assets/demo.gif" alt="Bise demo" width="720">
+</p>
 
 <a name="status"></a>
 
-<img src="assets/chapters/02-status-dark.svg#gh-dark-mode-only" alt="Status">
-<img src="assets/chapters/02-status-light.svg#gh-light-mode-only" alt="Status">
+<img src="assets/chapters/03-status-dark.svg#gh-dark-mode-only" alt="Status">
+<img src="assets/chapters/03-status-light.svg#gh-light-mode-only" alt="Status">
 
 The web UI (`bise serve`) is under development. It may load, but screens,
 search, and indexing are incomplete and likely broken in places — if
@@ -48,8 +56,8 @@ are the supported paths, and everything in this README applies to them.
 
 <a name="quickstart"></a>
 
-<img src="assets/chapters/03-quickstart-dark.svg#gh-dark-mode-only" alt="Quickstart">
-<img src="assets/chapters/03-quickstart-light.svg#gh-light-mode-only" alt="Quickstart">
+<img src="assets/chapters/04-quickstart-dark.svg#gh-dark-mode-only" alt="Quickstart">
+<img src="assets/chapters/04-quickstart-light.svg#gh-light-mode-only" alt="Quickstart">
 
 Install Bise from [crates.io](https://crates.io/crates/bise):
 
@@ -79,8 +87,8 @@ Running `bise` with no arguments opens the desktop window instead.
 
 <a name="commands"></a>
 
-<img src="assets/chapters/04-commands-dark.svg#gh-dark-mode-only" alt="Commands">
-<img src="assets/chapters/04-commands-light.svg#gh-light-mode-only" alt="Commands">
+<img src="assets/chapters/05-commands-dark.svg#gh-dark-mode-only" alt="Commands">
+<img src="assets/chapters/05-commands-light.svg#gh-light-mode-only" alt="Commands">
 
 | Command    | What it does                                                        |
 |------------|---------------------------------------------------------------------|
@@ -109,8 +117,8 @@ bise search "birthday" --limit 25
 
 <a name="how-it-works"></a>
 
-<img src="assets/chapters/05-how-it-works-dark.svg#gh-dark-mode-only" alt="How it works">
-<img src="assets/chapters/05-how-it-works-light.svg#gh-light-mode-only" alt="How it works">
+<img src="assets/chapters/06-how-it-works-dark.svg#gh-dark-mode-only" alt="How it works">
+<img src="assets/chapters/06-how-it-works-light.svg#gh-light-mode-only" alt="How it works">
 
 Under the hood, this is what Bise does with your files:
   
@@ -132,8 +140,8 @@ GIF, TIFF, BMP, and WebP images. Use `.biseignore` to skip files or folders.
 
 <a name="video-indexing"></a>
 
-<img src="assets/chapters/06-video-indexing-dark.svg#gh-dark-mode-only" alt="Video indexing">
-<img src="assets/chapters/06-video-indexing-light.svg#gh-light-mode-only" alt="Video indexing">
+<img src="assets/chapters/07-video-indexing-dark.svg#gh-dark-mode-only" alt="Video indexing">
+<img src="assets/chapters/07-video-indexing-light.svg#gh-light-mode-only" alt="Video indexing">
 
 Video indexing is optional. Put `ffmpeg` and `ffprobe` on `PATH` to index
 MP4, MOV, Matroska, WebM, and AVI alongside images. If either tool is missing,
@@ -148,8 +156,8 @@ Video is supported as a result, not as a search input or for clustering.
 
 <a name="updating-an-index"></a>
 
-<img src="assets/chapters/07-updating-an-index-dark.svg#gh-dark-mode-only" alt="Updating an index">
-<img src="assets/chapters/07-updating-an-index-light.svg#gh-light-mode-only" alt="Updating an index">
+<img src="assets/chapters/08-updating-an-index-dark.svg#gh-dark-mode-only" alt="Updating an index">
+<img src="assets/chapters/08-updating-an-index-light.svg#gh-light-mode-only" alt="Updating an index">
 
 Run `bise index` again to pick up new and changed files. Use `--force` to
 re-embed files or `--prune` to drop entries for files you've deleted.
@@ -157,8 +165,8 @@ Neither option deletes your media.
 
 <a name="building-from-source"></a>
 
-<img src="assets/chapters/08-building-from-source-dark.svg#gh-dark-mode-only" alt="Building from source">
-<img src="assets/chapters/08-building-from-source-light.svg#gh-light-mode-only" alt="Building from source">
+<img src="assets/chapters/09-building-from-source-dark.svg#gh-dark-mode-only" alt="Building from source">
+<img src="assets/chapters/09-building-from-source-light.svg#gh-light-mode-only" alt="Building from source">
 
 Builds use the [`just`](https://just.systems) file. You'll need Rust,
 [Bun](https://bun.sh), and `just`:
@@ -173,8 +181,8 @@ The binary is written to `target/release/bise` (or `bise.exe` on Windows).
 
 <a name="license"></a>
 
-<img src="assets/chapters/09-license-dark.svg#gh-dark-mode-only" alt="License">
-<img src="assets/chapters/09-license-light.svg#gh-light-mode-only" alt="License">
+<img src="assets/chapters/10-license-dark.svg#gh-dark-mode-only" alt="License">
+<img src="assets/chapters/10-license-light.svg#gh-light-mode-only" alt="License">
 
 AGPL-3.0 — see [LICENSE](LICENSE). The Clipstral weights are Apache-2.0,
 credited to Mistral AI.
