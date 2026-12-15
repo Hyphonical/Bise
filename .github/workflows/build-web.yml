@@ -21,7 +21,7 @@ jobs:
       - name: Install Linux and WebAssembly dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang libgtk-4-dev pkg-config
+          sudo apt-get install -y --no-install-recommends clang libgtk-4-dev llvm pkg-config
 
       - name: Install NSH
         env:
