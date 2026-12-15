@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//! Generates Tauri build metadata.
+//! Embeds the Windows application icon.
 
-use std::io;
+fn main() -> std::io::Result<()> {
+    println!("cargo:rerun-if-changed=nsh/.nsh/out/web");
 
-fn main() -> io::Result<()> {
-    println!("cargo:rerun-if-changed=ui/dist");
-    println!("cargo:rerun-if-changed=ui/tauri.conf.json");
-    tauri_build::try_build(tauri_build::Attributes::new().config_path("ui/tauri.conf.json"))
-        .map_err(io::Error::other)?;
+    #[cfg(windows)]
+    {
+        println!("cargo:rerun-if-changed=assets/bise.rc");
+        println!("cargo:rerun-if-changed=assets/bise.ico");
+        embed_resource::compile("assets/bise.rc", embed_resource::NONE)
+            .manifest_required()
+            .map_err(std::io::Error::other)?;
+    }
+
     Ok(())
 }

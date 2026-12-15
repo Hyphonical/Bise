@@ -1,0 +1,44 @@
+name: NSH Web Build
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install Clang for WebAssembly
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang
+
+      - name: Install NSH
+        env:
+          NSH_VERSION: v0.9.0
+        run: |
+          curl -fsSL https://nsh.dev/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Build NSH web UI
+        working-directory: nsh
+        run: nsh package --target web --out .nsh/out/web
+
+      - name: Upload web assets
+        uses: actions/upload-artifact@v7
+        with:
+          name: nsh-web
+          path: nsh/.nsh/out/web
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1

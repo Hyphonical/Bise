@@ -20,30 +20,7 @@ env:
 
 jobs:
   web:
-    name: Build UI
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: '1'
-
-      - name: Install dependencies
-        run: bun install --cwd ui --frozen-lockfile
-
-      - name: Build UI
-        run: bun run --cwd ui build
-
-      - name: Upload UI
-        uses: actions/upload-artifact@v7
-        with:
-          name: ui-dist
-          path: ui/dist
-          if-no-files-found: error
-          retention-days: 1
+    uses: ./.github/workflows/build-web.yml
 
   build:
     needs: web
@@ -67,20 +44,13 @@ jobs:
       - name: Download UI
         uses: actions/download-artifact@v8
         with:
-          name: ui-dist
-          path: ui/dist
+          name: nsh-web
+          path: nsh/.nsh/out/web
 
-      - name: Install Linux system dependencies
-        if: matrix.arch == 'x86_64'
+      - name: Install NSH system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev pkg-config
-
-      - name: Install Linux ARM64 system dependencies
-        if: matrix.arch == 'aarch64'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev pkg-config
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev pkg-config
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable

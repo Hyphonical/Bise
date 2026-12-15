@@ -7,7 +7,7 @@ license = "AGPL-3.0-only"
 repository = "https://github.com/Hyphonical/Bise"
 keywords = ["semantic-search", "image-search", "video-search", "burn", "cli"]
 categories = ["command-line-utilities"]
-include = ["/src/**", "/examples/**", "/gen/schemas/**", "/build.rs", "/ui/dist/**", "/ui/public/branding/icon.ico", "/ui/public/branding/icon.svg", "/ui/tauri.conf.json", "/ui/capabilities/**", "/assets/**", "/LICENSE", "/README.md"]
+publish = false
 
 [dependencies]
 anyhow = "1"
@@ -25,16 +25,18 @@ open = "5"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11.3"
-tauri = "2"
 tokenizers = { version = "0.22", default-features = false, features = ["fancy-regex"] }
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 
+[target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]
+nsh-app-nsh = { path = "nsh" }
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
 
-[build-dependencies]
-tauri-build = "2"
+[target.'cfg(windows)'.build-dependencies]
+embed-resource = "=3.0.12"
 
 [lints.cargo]
 unused_dependencies = "allow"
@@ -58,13 +60,6 @@ struct_field_names = "allow"
 [lints.rust]
 unsafe_code = "forbid"
 unreachable_pub = "warn"
-
-[profile.profiling]
-inherits = "release"
-codegen-units = 8
-lto = "thin"
-strip = false
-debug = true
 
 [profile.release]
 opt-level = 3

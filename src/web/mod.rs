@@ -52,36 +52,9 @@ pub(crate) fn run_blocking(config: &ServeConfig) -> anyhow::Result<()> {
     runtime()?.block_on(run(config))
 }
 
-pub(crate) fn start_desktop() -> anyhow::Result<SocketAddr> {
-    let root = crate::store::requested_root(None)?;
-    let listener = std::net::TcpListener::bind("127.0.0.1:0")?;
-    listener.set_nonblocking(true)?;
-    let address = listener.local_addr()?;
-
-    std::thread::spawn(move || {
-        if let Err(error) = serve_desktop(listener, root, address) {
-            eprintln!("desktop server failed: {error:#}");
-        }
-    });
-
-    Ok(address)
-}
-
 // ── Helpers ──────────────────────────────────────────────────────────────────
 fn runtime() -> std::io::Result<Runtime> {
     Builder::new_multi_thread().enable_all().build()
-}
-
-fn serve_desktop(
-    listener: std::net::TcpListener,
-    root: PathBuf,
-    address: SocketAddr,
-) -> anyhow::Result<()> {
-    runtime()?.block_on(async {
-        let listener = TcpListener::from_std(listener)?;
-        axum::serve(listener, app(root, address)).await?;
-        Ok(())
-    })
 }
 
 fn app(root: PathBuf, address: SocketAddr) -> Router {

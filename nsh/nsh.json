@@ -1,0 +1,10 @@
+{
+  "name": "Bise",
+  "id": "dev.bise.app",
+  "version": "0.4.0",
+  "build": 1,
+  "icon": "assets/icon.png",
+  "rust": ".",
+  "root": "App",
+  "features": ["shader"]
+}

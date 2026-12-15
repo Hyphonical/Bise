@@ -18,7 +18,7 @@ Indexing and search run on your machine, offline after the model download.
 
 <p align="center">
 <strong>Contents</strong><br>
-01 <a href="#features">Features</a> · 02 <a href="#demo">Demo</a> · 03 <a href="#status">Status</a> · 04 <a href="#quickstart">Quickstart</a> · 05 <a href="#commands">Commands</a> · 06 <a href="#how-it-works">How it works</a> · 07 <a href="#video-indexing">Video indexing</a> · 08 <a href="#updating-an-index">Updating an index</a> · 09 <a href="#building-from-source">Building from source</a> · 10 <a href="#license">License</a>
+01 <a href="#features">Features</a> · 02 <a href="#demo">Demo</a> · 03 <a href="#status">Status</a> · 04 <a href="#quickstart">Quickstart</a> · 05 <a href="#commands">Commands</a> · 06 <a href="#how-it-works">How it works</a> · 07 <a href="#video-indexing">Video indexing</a> · 08 <a href="#updating-an-index">Updating an index</a> · 09 <a href="#clustering">Clustering</a> · 10 <a href="#building-from-source">Building from source</a> · 11 <a href="#license">License</a>
 </p>
 
 <a name="features"></a>
@@ -163,26 +163,62 @@ Run `bise index` again to pick up new and changed files. Use `--force` to
 re-embed files or `--prune` to drop entries for files you've deleted.
 Neither option deletes your media.
 
-<a name="building-from-source"></a>
+<a name="clustering"></a>
 
-<img src="assets/chapters/09-building-from-source-dark.svg#gh-dark-mode-only" alt="Building from source">
-<img src="assets/chapters/09-building-from-source-light.svg#gh-light-mode-only" alt="Building from source">
+<img src="assets/chapters/09-clustering-dark.svg#gh-dark-mode-only" alt="Clustering">
+<img src="assets/chapters/09-clustering-light.svg#gh-light-mode-only" alt="Clustering">
 
-Builds use the [`just`](https://just.systems) file. You'll need Rust,
-[Bun](https://bun.sh), and `just`:
+Let Bise group similar images so you can browse instead of scrolling:
 
 ```sh
-just build    # build the UI and the release binary
-just run      # build and run
-just check    # fmt + clippy + tests
+bise cluster ./library
+```
+
+This needs an index first — run `bise index` if you haven't. It covers
+images only, and it doesn't change your index or your files.
+
+There is no number of clusters to choose. Bise finds stable groups on its
+own and leaves everything else under Unassigned, instead of forcing it
+into a group. Each cluster lists its cohesion — how similar its images
+are to each other, shown as a percentage — and a representative image,
+the one most like the rest of the group. Clusters are ordered by
+cohesion, tightest first. Identical files count once toward a cluster's
+size, but every copy is listed.
+
+Two options tune the grouping (defaults shown):
+
+```sh
+bise cluster ./library --min-cluster-size 5 --min-samples 5
+```
+
+`--min-cluster-size` is the smallest group Bise will report, and
+`--min-samples` controls how densely images must sit to count as a
+group. With fewer than 5 unique images in the index, everything lands
+in Unassigned. Clustering compares every pair of images, so it takes
+longer as the index grows.
+
+<a name="building-from-source"></a>
+
+<img src="assets/chapters/10-building-from-source-dark.svg#gh-dark-mode-only" alt="Building from source">
+<img src="assets/chapters/10-building-from-source-light.svg#gh-light-mode-only" alt="Building from source">
+
+Builds use Rust, [`just`](https://just.systems), and [NSH 0.9.0](https://github.com/longbridge/nsh/releases/tag/v0.9.0).
+Install the `wasm32-unknown-unknown` Rust target and put Clang on `PATH` for the
+NSH web build.
+
+```sh
+just build     # build the UI and the release binary
+just run       # build and run
+just check     # fmt + clippy + tests
+just run serve # serve the embedded NSH web UI and Bise API
 ```
 
 The binary is written to `target/release/bise` (or `bise.exe` on Windows).
 
 <a name="license"></a>
 
-<img src="assets/chapters/10-license-dark.svg#gh-dark-mode-only" alt="License">
-<img src="assets/chapters/10-license-light.svg#gh-light-mode-only" alt="License">
+<img src="assets/chapters/11-license-dark.svg#gh-dark-mode-only" alt="License">
+<img src="assets/chapters/11-license-light.svg#gh-light-mode-only" alt="License">
 
 AGPL-3.0 — see [LICENSE](LICENSE). The Clipstral weights are Apache-2.0,
 credited to Mistral AI.
