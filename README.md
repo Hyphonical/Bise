@@ -10,7 +10,7 @@ it, even if the files have no useful names or tags.
 Indexing and search run on your machine, offline after the model download.
 
 <p align="center">
-<a href="https://crates.io/crates/bise"><img src="assets/shields/version.svg" alt="version 0.4.0"></a>
+<a href="https://crates.io/crates/bise"><img src="assets/shields/version.svg" alt="version 0.5.0"></a>
 <a href="LICENSE"><img src="assets/shields/license.svg" alt="license AGPL-3.0-only"></a>
 <img src="assets/shields/language.svg" alt="language Rust 2024">
 <img src="assets/shields/platform.svg" alt="platform Windows, macOS, Linux">
