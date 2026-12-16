@@ -14,7 +14,6 @@ include = [
     "/model/config.json",
     "/model/LICENSE",
     "/model/README.md",
-    "/model/tokenizer.json",
     "/nsh/.nsh/out/web/",
     "/nsh/assets/",
     "/nsh/src/",
