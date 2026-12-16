@@ -1,10 +1,10 @@
-# nsh
+# Bise UI
 
 An app written in Rust: its UI is `src/lib.rs`, and `nsh.json` names the root component (`"root": "App"`).
 
 ```sh
 nsh run                      # Preview the Rust UI without the Bise backend
-cargo test --lib             # Check the Rust UI and shader
+cargo test --lib
 nsh package --target web     # Build a standalone UI preview for the browser
 ```
 
@@ -46,18 +46,18 @@ Its own padding goes on a view inside it; see [TitleBar](https://nsh.dev/element
 ## Adding a TSX entry
 
 TSX screens can use the Rust components and modules, with hot reloading for the TSX. The crate's set,
-`#[native_module("nsh/native")]` in `src/lib.rs`, already exports `App`. Add an `App.tsx`:
+`#[native_module("bise/native")]` in `src/lib.rs`, already exports `App`. Add an `App.tsx`:
 
 ```tsx
 import { mount } from "nsh";
-import { App } from "nsh/native";
+import { App } from "bise/native";
 
 mount(App);
 ```
 
 then run it with `nsh run App.tsx` (`tsconfig.json` is there for it and the test): a named TSX entry
 runs on QuickJS, while `nsh run` alone keeps running the Rust root. The first `nsh build App.tsx` writes the TypeScript
-declarations of `nsh/native` into `.nsh/types`. Register more with `registry.register::<…>()` (components),
+declarations of `bise/native` into `.nsh/types`. Register more with `registry.register::<…>()` (components),
 `registry.module::<…>()` and `registry.class::<…>()`.
 
 NSH-generated files stay in `.nsh/`: runner sources in `.nsh/rust/` and default packages in `.nsh/out/`.

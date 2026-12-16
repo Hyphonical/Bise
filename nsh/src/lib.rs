@@ -5,22 +5,38 @@ mod header;
 mod idle;
 mod palette;
 
+use nsh_core::element::AssetFile;
+use nsh_core::element::AssetKind;
+use nsh_core::element::DECLARATIONS;
 use nsh_core::element::desktop::window as app_window;
 use nsh_core::prelude::*;
 use nsh_core::shader::Shader;
 
 use crate::palette::BACKGROUND;
+use crate::palette::MONO;
 
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 pub use desktop::run_desktop;
 
 // ── Constants ────────────────────────────────────────────────────────────────
 const BACKDROP: &str = include_str!("backdrop.wgsl");
+const ASSETS: &[AssetFile] = &[AssetFile {
+    uri: MONO.uri,
+    source: if cfg!(debug_assertions) || DECLARATIONS {
+        Some(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/nsh/assets/JetBrainsMono.woff2"
+        ))
+    } else {
+        None
+    },
+    kind: AssetKind::Font,
+}];
 
 // ── Functions ────────────────────────────────────────────────────────────────
 #[native_module("bise/native")]
 fn native(registry: &mut Registry) {
-    registry.register::<App>().assets(assets!());
+    registry.register::<App>().assets(ASSETS);
 }
 
 #[component]

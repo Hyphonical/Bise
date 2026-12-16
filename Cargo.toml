@@ -7,9 +7,30 @@ license = "AGPL-3.0-only"
 repository = "https://github.com/Hyphonical/Bise"
 keywords = ["semantic-search", "image-search", "video-search", "burn", "cli"]
 categories = ["command-line-utilities"]
-publish = false
+include = [
+    "/assets/",
+    "/build.rs",
+    "/LICENSE",
+    "/model/config.json",
+    "/model/LICENSE",
+    "/model/README.md",
+    "/model/tokenizer.json",
+    "/nsh/.nsh/out/web/",
+    "/nsh/assets/",
+    "/nsh/src/",
+    "/README.md",
+    "/src/",
+    "/tests/",
+]
+
+[lib]
+path = "nsh/src/lib.rs"
 
 [dependencies]
+nsh-base = { version = "0.9.0", default-features = false }
+nsh-core = "0.9.0"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 anyhow = "1"
 axum = "0.8"
 blake3 = { version = "1.8.9", features = ["pure"] }
@@ -29,10 +50,14 @@ tokenizers = { version = "0.22", default-features = false, features = ["fancy-re
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 
-[target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]
-nsh-app-nsh = { path = "nsh" }
+[target.'cfg(target_os = "linux")'.dependencies]
+nsh-platform-linux = { version = "0.9.0", default-features = false, features = ["svg", "net", "shader"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+nsh-platform-macos = { version = "0.9.0", default-features = false, features = ["svg", "shader"] }
 
 [target.'cfg(windows)'.dependencies]
+nsh-platform-windows = { version = "0.9.0", default-features = false, features = ["svg", "net", "shader"] }
 windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
 
 [target.'cfg(windows)'.build-dependencies]

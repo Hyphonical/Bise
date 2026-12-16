@@ -44,7 +44,7 @@ jobs:
       - name: Download UI
         uses: actions/download-artifact@v8
         with:
-          name: nsh-web
+          name: web-ui
           path: nsh/.nsh/out/web
 
       - name: Setup Rust

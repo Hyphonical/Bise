@@ -1,4 +1,4 @@
-name: NSH Web Build
+name: Web UI Build
 
 on:
   workflow_call:
@@ -23,21 +23,21 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang libgtk-4-dev llvm pkg-config
 
-      - name: Install NSH
+      - name: Install UI toolchain
         env:
           NSH_VERSION: v0.9.0
         run: |
           curl -fsSL https://nsh.dev/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      - name: Build NSH web UI
+      - name: Build web UI
         working-directory: nsh
         run: nsh package --target web --out .nsh/out/web
 
       - name: Upload web assets
         uses: actions/upload-artifact@v7
         with:
-          name: nsh-web
+          name: web-ui
           path: nsh/.nsh/out/web
           include-hidden-files: true
           if-no-files-found: error

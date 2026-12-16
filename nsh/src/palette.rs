@@ -2,7 +2,10 @@ use nsh_core::element::FontAsset;
 use nsh_core::prelude::*;
 
 // ── Constants ────────────────────────────────────────────────────────────────
-pub(crate) const MONO: FontAsset = asset!("JetBrainsMono.woff2");
+pub(crate) const MONO: FontAsset = FontAsset {
+    uri: "asset:/@bise/JetBrainsMono.woff2",
+    family: "JetBrains Mono",
+};
 pub(crate) const BACKGROUND: AdaptiveColor = AdaptiveColor::rgb(0xffffd4, 0x141414);
 pub(crate) const FOREGROUND: AdaptiveColor = AdaptiveColor::rgb(0x141414, 0xffffd4);
 pub(crate) const MUTED: AdaptiveColor = AdaptiveColor::rgb(0x687274, 0x778385);

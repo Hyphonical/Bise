@@ -29,13 +29,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Download NSH web assets
+      - name: Download UI
         uses: actions/download-artifact@v8
         with:
-          name: nsh-web
+          name: web-ui
           path: nsh/.nsh/out/web
 
-      - name: Install NSH system dependencies
+      - name: Install Linux system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libgtk-4-dev pkg-config

@@ -4,7 +4,7 @@
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 pub(crate) fn run_window() -> anyhow::Result<()> {
     anyhow::ensure!(
-        nsh_app_nsh::run_desktop() == std::process::ExitCode::SUCCESS,
+        bise::run_desktop() == std::process::ExitCode::SUCCESS,
         "native window exited unsuccessfully"
     );
     Ok(())
